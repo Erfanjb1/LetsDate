@@ -116,8 +116,8 @@ docker run -d --name delnameh-studio -p 3000:3000 \
 
 پروژه برای اجرا روی Vercel آماده است:
 
-- `vercel.json`: بیلد فرانت‌اند در `public_app`، مسیر `/api/*` به تابع سرورلس `api/index.ts` و fallback مسیرهای SPA به `index.html`.
-- `api/index.ts`: همان اپ Express را بدون گوش‌دادن به پورت اجرا می‌کند (`src/server/app.ts` بین سرور Node و تابع Vercel مشترک است).
+- `vercel.json`: بیلد فرانت‌اند در `public_app`، مسیر `/api/*` به تابع سرورلس `api/index.js` و fallback مسیرهای SPA به `index.html`.
+- `src/server/vercel.ts`: همان اپ Express را بدون گوش‌دادن به پورت اجرا می‌کند (`src/server/app.ts` بین سرور Node و تابع Vercel مشترک است). اسکریپت `scripts/build-vercel-api.mjs` هنگام بیلد، این فایل و کدهای سرور را با esbuild در `api/index.js` باندل می‌کند (فایل تولیدی در گیت ignore می‌شود و توسط `npm run build:vercel` ساخته می‌شود).
 - روی Vercel دیتابیس SQLite به‌صورت خودکار در `/tmp/delnameh-studio/studio.sqlite` ساخته و seed می‌شود.
 
 ```bash
@@ -132,7 +132,8 @@ vercel --prod --yes
 ## 📁 ساختار کلی پروژه
 
 ```
-api/index.ts                 ورودی سرورلس Vercel (Express app)
+scripts/build-vercel-api.mjs باندل‌کننده ورودی سرورلس با esbuild -> api/index.js
+src/server/vercel.ts         ورودی سرورلس Vercel (Express app)
 src/server/app.ts            ساخت اپ Express (مشترک بین Node و Vercel)
 src/server/main.ts           سرور Node (listen روی PORT)
 src/server/domain/           موجودیت‌ها، خطاها و اینترفیس‌ها
