@@ -124,12 +124,32 @@ export class AuthService {
 
   public updateOwnProfile(
     userId: number,
-    data: { name?: string; gender?: Gender | null }
+    data: {
+      name?: string;
+      gender?: Gender | null;
+      telegramChatId?: string | null;
+      notifyEmail?: boolean;
+    }
   ): UserDTO {
     if (data.name !== undefined && data.name.trim().length < 2) {
       throw new AppError('نام باید حداقل ۲ کاراکتر باشد.');
     }
-    return this.userRepo.updateProfile(userId, data);
+
+    let telegramChatId: string | null | undefined;
+    if (data.telegramChatId !== undefined) {
+      const cleaned = String(data.telegramChatId ?? '').trim();
+      if (cleaned && !/^-?\d{3,25}$/.test(cleaned)) {
+        throw new AppError('شناسه تلگرام (Chat ID) باید فقط شامل عدد باشد.');
+      }
+      telegramChatId = cleaned || null;
+    }
+
+    return this.userRepo.updateProfile(userId, {
+      name: data.name,
+      gender: data.gender,
+      telegramChatId,
+      notifyEmail: data.notifyEmail,
+    });
   }
 
   public async changeOwnPassword(

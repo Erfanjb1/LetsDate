@@ -3,11 +3,15 @@ import type {
   Gender,
   InvitationConfig,
   InvitationProjectDTO,
+  InvitationProjectStatsDTO,
+  InvitationResponseDTO,
+  NotificationDTO,
   PaginatedResult,
   PlatformStatsDTO,
   PresetQuestionDTO,
   QuestionOption,
   QuestionType,
+  SavedAnswer,
   SystemSettingsDTO,
   TemplateLanguage,
   ThemePalette,
@@ -64,7 +68,15 @@ export interface IUserWriter {
     status?: UserStatus;
     gender?: Gender | null;
   }): UserDTO;
-  updateProfile(id: number, data: { name?: string; gender?: Gender | null }): UserDTO;
+  updateProfile(
+    id: number,
+    data: {
+      name?: string;
+      gender?: Gender | null;
+      telegramChatId?: string | null;
+      notifyEmail?: boolean;
+    }
+  ): UserDTO;
   updatePassword(id: number, passwordHash: string): void;
   updateRole(id: number, role: UserRole): UserDTO;
   updateStatus(id: number, status: UserStatus): UserDTO;
@@ -83,6 +95,34 @@ export interface IProjectRepository {
   incrementDownloads(id: number): void;
   countByUser(userId: number): number;
   deleteById(id: number): void;
+
+  // Sharing, responses & analytics
+  ensureShareSlug(id: number): InvitationProjectDTO | null;
+  findByShareSlug(slug: string): InvitationProjectDTO | null;
+  updateShareSettings(
+    id: number,
+    data: { dateAt: string | null; dateLocation: string | null }
+  ): InvitationProjectDTO | null;
+  incrementViews(id: number): void;
+  incrementYes(id: number): void;
+  recordResponse(projectId: number, answers: Record<string, SavedAnswer>): InvitationResponseDTO;
+  listResponses(projectId: number): InvitationResponseDTO[];
+  getStats(projectId: number): InvitationProjectStatsDTO | null;
+  listProjectsDueReminder(fromIso: string, toIso: string): InvitationProjectDTO[];
+  markReminderSent(id: number): void;
+}
+
+export interface INotificationRepository {
+  create(data: {
+    userId: number;
+    projectId?: number | null;
+    type?: string;
+    title: string;
+    body?: string;
+  }): NotificationDTO;
+  listByUser(userId: number, limit?: number): NotificationDTO[];
+  countUnread(userId: number): number;
+  markAllRead(userId: number): void;
 }
 
 export interface IPresetQuestionRepository {
@@ -140,6 +180,10 @@ export interface IAuditLogRepository {
   getPlatformStats(): PlatformStatsDTO;
 }
 
+export interface HtmlExportOptions {
+  shareSlug?: string | null;
+}
+
 export interface IHtmlExporter {
-  compile(config: InvitationConfig): string;
+  compile(config: InvitationConfig, options?: HtmlExportOptions): string;
 }

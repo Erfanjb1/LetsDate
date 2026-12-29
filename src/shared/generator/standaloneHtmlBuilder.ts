@@ -29,9 +29,14 @@ function interpolateNames(
     .replace(/\{sender\}/gi, safeSender);
 }
 
+export interface GenerateInvitationHtmlOptions {
+  shareSlug?: string | null;
+}
+
 export function generateStandaloneInvitationHtml(
   config: InvitationConfig,
-  customThemes?: ThemePalette[]
+  customThemes?: ThemePalette[],
+  options?: GenerateInvitationHtmlOptions
 ): string {
   const theme = getThemeById(config.themeId, customThemes);
   const isFa = config.language === 'fa';
@@ -128,6 +133,36 @@ export function generateStandaloneInvitationHtml(
 
   const mechanicJs = buildMechanicScript(config.mechanic, config.language);
   const serializedQuestions = JSON.stringify(config.questions || []);
+  const shareSlug = options?.shareSlug || '';
+
+  const galleryPhotos = (config.galleryPhotos || []).filter(Boolean).slice(0, 8);
+  const albumHtml = galleryPhotos.length
+    ? `
+        <div class="photo-album">
+          <div class="photo-album-title">${isFa ? 'لحظه‌های قشنگ ما' : 'Our Little Moments'}</div>
+          <div class="album-grid">
+            ${galleryPhotos
+              .map(
+                (src) =>
+                  `<button type="button" class="album-thumb"><img src="${escapeHtml(src)}" alt="" loading="lazy" /></button>`
+              )
+              .join('\n            ')}
+          </div>
+        </div>
+      `
+    : '';
+
+  const musicSrc =
+    config.musicBase64 && config.musicBase64.trim()
+      ? config.musicBase64.trim()
+      : config.musicUrl && config.musicUrl.trim()
+      ? config.musicUrl.trim()
+      : '';
+  const musicHtml = musicSrc
+    ? `
+  <audio id="bgMusic" loop preload="auto" src="${escapeHtml(musicSrc)}"></audio>
+  <button id="musicToggle" class="music-toggle" type="button" aria-label="${isFa ? 'موسیقی پس‌زمینه' : 'Background music'}">🎵</button>`
+    : '';
 
   const initialHint = isFa
     ? '(انتخاب با خودته... ولی یه راهنمایی: یکی از دکمه‌ها خیلی جذاب‌تره! 😉)'
@@ -763,10 +798,81 @@ export function generateStandaloneInvitationHtml(
       opacity: 1;
     }
 
+    /* PHOTO ALBUM */
+    .photo-album { margin-top: 24px; text-align: center; }
+    .photo-album-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+    .album-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+    }
+    .album-thumb {
+      padding: 0;
+      border: 2px solid var(--card-border);
+      background: var(--surface-soft);
+      border-radius: 14px;
+      overflow: hidden;
+      aspect-ratio: 1 / 1;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .album-thumb:hover { transform: translateY(-2px) scale(1.02); box-shadow: 0 8px 18px rgba(0,0,0,0.14); }
+    .album-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .album-lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 130;
+      background: rgba(0, 0, 0, 0.84);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      cursor: zoom-out;
+    }
+    .album-lightbox[hidden] { display: none; }
+    .album-lightbox img {
+      max-width: 100%;
+      max-height: 90vh;
+      border-radius: 18px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    }
+
+    /* BACKGROUND MUSIC TOGGLE */
+    .music-toggle {
+      position: fixed;
+      bottom: 18px;
+      ${isFa ? 'right: 16px;' : 'left: 16px;'}
+      z-index: 85;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: var(--surface-soft);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 1.15rem;
+      color: var(--text-main);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+    .music-toggle:hover { transform: scale(1.08); }
+    .music-toggle.playing {
+      box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.22), 0 6px 18px rgba(0, 0, 0, 0.18);
+    }
+
     @media (max-width: 480px) {
       .proposal-card { padding: 28px 18px 26px; border-radius: 26px; }
       .photo-frame { width: 102px; height: 126px; border-radius: 20px; }
       .date-pass-details { grid-template-columns: 1fr; }
+      .album-grid { gap: 6px; }
     }
   </style>
 </head>
@@ -780,7 +886,7 @@ export function generateStandaloneInvitationHtml(
   <canvas id="particle-canvas" aria-hidden="true"></canvas>
   <canvas id="confetti-canvas" aria-hidden="true"></canvas>
 
-  <button id="soundToggle" class="sound-toggle" type="button" aria-label="Sound">🔊</button>
+  <button id="soundToggle" class="sound-toggle" type="button" aria-label="Sound">🔊</button>${musicHtml}
 
   <main class="card-wrapper">
     <div class="proposal-card">
@@ -810,6 +916,7 @@ export function generateStandaloneInvitationHtml(
         </div>
 
         <p class="subtext-hint" id="subtextHint">${escapeHtml(initialHint)}</p>
+        ${albumHtml}
       </div>
 
       <!-- 2. INTERACTIVE FOLLOW-UP QUESTIONS VIEW -->
@@ -868,6 +975,10 @@ export function generateStandaloneInvitationHtml(
     </div>
   </main>
 
+  <div id="albumLightbox" class="album-lightbox" hidden>
+    <img id="albumLightboxImg" src="" alt="" />
+  </div>
+
   <div class="toast-notify" id="toastNotify">
     <span></span>
   </div>
@@ -880,6 +991,8 @@ export function generateStandaloneInvitationHtml(
       const PARTNER_NAME = ${JSON.stringify(partnerName)};
       const PARTICLE_HUE = ${theme.particleHue};
       const PARTICLE_STYLE = ${JSON.stringify(theme.particleStyle)};
+      const SHARE_SLUG = ${JSON.stringify(shareSlug)};
+      let shareResponseSent = false;
 
       const proposalState = document.getElementById('proposalState');
       const questionsState = document.getElementById('questionsState');
@@ -944,6 +1057,56 @@ export function generateStandaloneInvitationHtml(
         soundEnabled = !soundEnabled;
         soundToggle.textContent = soundEnabled ? '🔊' : '🔇';
       });
+
+      // Photo album lightbox
+      const albumLightbox = document.getElementById('albumLightbox');
+      const albumLightboxImg = document.getElementById('albumLightboxImg');
+      if (albumLightbox && albumLightboxImg) {
+        document.querySelectorAll('.album-thumb').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const img = btn.querySelector('img');
+            if (!img) return;
+            albumLightboxImg.src = img.src;
+            albumLightbox.hidden = false;
+          });
+        });
+        albumLightbox.addEventListener('click', () => {
+          albumLightbox.hidden = true;
+          albumLightboxImg.src = '';
+        });
+      }
+
+      // Optional background music (starts after the first user interaction)
+      const bgMusic = document.getElementById('bgMusic');
+      const musicToggle = document.getElementById('musicToggle');
+      if (bgMusic && musicToggle) {
+        bgMusic.volume = 0.5;
+        const tryPlayMusic = () => {
+          if (!bgMusic.paused) return;
+          const promise = bgMusic.play();
+          if (promise && promise.catch) promise.catch(function () {});
+        };
+        const onFirstMusicGesture = (e) => {
+          if (e && e.target && e.target.closest && e.target.closest('#musicToggle')) return;
+          tryPlayMusic();
+          document.removeEventListener('pointerdown', onFirstMusicGesture);
+          document.removeEventListener('touchstart', onFirstMusicGesture);
+        };
+        document.addEventListener('pointerdown', onFirstMusicGesture);
+        document.addEventListener('touchstart', onFirstMusicGesture, { passive: true });
+        musicToggle.addEventListener('click', () => {
+          if (bgMusic.paused) tryPlayMusic();
+          else bgMusic.pause();
+        });
+        bgMusic.addEventListener('play', () => {
+          musicToggle.textContent = '⏸';
+          musicToggle.classList.add('playing');
+        });
+        bgMusic.addEventListener('pause', () => {
+          musicToggle.textContent = '🎵';
+          musicToggle.classList.remove('playing');
+        });
+      }
 
       function spawnFloatingEmoji(e, emoji) {
         const span = document.createElement('span');
@@ -1141,9 +1304,38 @@ export function generateStandaloneInvitationHtml(
         }
       }
 
+      function submitShareResponse() {
+        if (!SHARE_SLUG || shareResponseSent) return;
+        shareResponseSent = true;
+        const answers = {};
+        QUESTIONS.forEach((q) => {
+          const val = userAnswers[q.id];
+          let answer = null;
+          if (Array.isArray(val)) {
+            const cleaned = val.map((v) => String(v).trim()).filter(Boolean);
+            if (cleaned.length > 0) answer = cleaned;
+          } else if (val !== undefined && val !== null && String(val).trim()) {
+            answer = String(val).trim();
+          }
+          if (answer) {
+            answers[q.id] = {
+              title: (q.emoji ? q.emoji + ' ' : '') + q.title,
+              answer: answer,
+            };
+          }
+        });
+        fetch('/api/public/invitations/' + encodeURIComponent(SHARE_SLUG) + '/respond', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ answers: answers }),
+          keepalive: true,
+        }).catch(function () {});
+      }
+
       function finishToCelebration() {
         playFanfare();
         launchConfetti(140);
+        submitShareResponse();
         const summaryBox = document.getElementById('answersSummaryContainer');
         summaryBox.innerHTML = '';
 

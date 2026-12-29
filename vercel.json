@@ -9,8 +9,12 @@
       "maxDuration": 30
     }
   },
+  "crons": [
+    { "path": "/api/cron/reminders", "schedule": "0 9 * * *" }
+  ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/i/(.*)", "destination": "/api/index" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

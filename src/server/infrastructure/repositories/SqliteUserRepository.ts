@@ -25,6 +25,8 @@ interface RawUserRow {
   downloads_count?: number;
   last_login_at: string | null;
   created_at: string;
+  telegram_chat_id?: string | null;
+  notify_email?: number;
 }
 
 export class SqliteUserRepository implements IUserRepository {
@@ -42,6 +44,8 @@ export class SqliteUserRepository implements IUserRepository {
       downloadsCount: row.downloads_count ?? 0,
       lastLoginAt: row.last_login_at,
       createdAt: row.created_at,
+      telegramChatId: row.telegram_chat_id ?? null,
+      notifyEmail: row.notify_email === undefined ? true : Boolean(row.notify_email),
     };
   }
 
@@ -170,16 +174,40 @@ export class SqliteUserRepository implements IUserRepository {
     return dto;
   }
 
-  public updateProfile(id: number, data: { name?: string; gender?: Gender | null }): UserDTO {
+  public updateProfile(
+    id: number,
+    data: {
+      name?: string;
+      gender?: Gender | null;
+      telegramChatId?: string | null;
+      notifyEmail?: boolean;
+    }
+  ): UserDTO {
     const current = this.findById(id);
     if (!current) throw new NotFoundError('کاربر یافت نشد.');
 
     const nextName = data.name !== undefined ? data.name.trim() : current.name;
     const nextGender = data.gender !== undefined ? data.gender : current.gender;
+    const nextTelegram =
+      data.telegramChatId !== undefined
+        ? data.telegramChatId
+        : current.telegramChatId ?? null;
+    const nextNotifyEmail =
+      data.notifyEmail !== undefined
+        ? data.notifyEmail
+          ? 1
+          : 0
+        : current.notifyEmail === false
+        ? 0
+        : 1;
 
     this.db
-      .prepare(`UPDATE users SET name = ?, gender = ? WHERE id = ?`)
-      .run(nextName, nextGender, id);
+      .prepare(
+        `UPDATE users
+         SET name = ?, gender = ?, telegram_chat_id = ?, notify_email = ?
+         WHERE id = ?`
+      )
+      .run(nextName, nextGender, nextTelegram, nextNotifyEmail, id);
 
     const updated = this.findById(id)!;
     const { passwordHash: _ignored, ...dto } = updated;

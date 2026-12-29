@@ -11,10 +11,13 @@ import {
   SqliteThemeRepository,
   StandaloneHtmlExporter,
 } from '../infrastructure/repositories/SqliteMetaRepositories';
+import { SqliteNotificationRepository } from '../infrastructure/repositories/SqliteNotificationRepository';
 import { AuthService } from '../services/AuthService';
 import { InvitationProjectService } from '../services/InvitationProjectService';
 import { CatalogService } from '../services/CatalogService';
 import { AdminManagementService } from '../services/AdminManagementService';
+import { NotificationService } from '../services/NotificationService';
+import { ProjectShareService } from '../services/ProjectShareService';
 
 /**
  * Dependency Injection Composition Root (SOLID - DIP)
@@ -33,6 +36,7 @@ export async function buildContainer() {
   const themeRepo = new SqliteThemeRepository(db);
   const settingsRepo = new SqliteSystemSettingsRepository(db);
   const auditRepo = new SqliteAuditLogRepository(db);
+  const notificationRepo = new SqliteNotificationRepository(db);
   const htmlExporter = new StandaloneHtmlExporter(themeRepo);
 
   const seeder = new DatabaseSeeder(
@@ -72,6 +76,12 @@ export async function buildContainer() {
     auditRepo,
     passwordHasher
   );
+  const notificationService = new NotificationService(notificationRepo, userRepo);
+  const shareService = new ProjectShareService(
+    projectRepo,
+    htmlExporter,
+    notificationService
+  );
 
   return {
     tokenService,
@@ -79,6 +89,8 @@ export async function buildContainer() {
     projectService,
     catalogService,
     adminService,
+    notificationService,
+    shareService,
   };
 }
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Heart,
   FolderHeart,
@@ -7,12 +7,30 @@ import {
   LogOut,
   UserCog,
   X,
+  Bell,
+  Send,
+  Mail,
+  CheckCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiClient } from '../api/client';
-import type { Gender } from '../../shared/types/domain';
+import type { Gender, NotificationDTO } from '../../shared/types/domain';
 
 export type ActiveTab = 'studio' | 'projects' | 'admin' | 'super_admin';
+
+function formatNotifTime(value: string): string {
+  const iso = value.includes('T') ? value : value.replace(' ', 'T') + 'Z';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return value;
+  try {
+    return new Intl.DateTimeFormat('fa-IR', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    }).format(d);
+  } catch {
+    return d.toLocaleString();
+  }
+}
 
 interface NavbarProps {
   activeTab: ActiveTab;
@@ -32,6 +50,46 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [currPass, setCurrPass] = useState('');
   const [newPass, setNewPass] = useState('');
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [editTelegramChatId, setEditTelegramChatId] = useState('');
+  const [editNotifyEmail, setEditNotifyEmail] = useState(true);
+
+  // Notifications
+  const [notifications, setNotifications] = useState<NotificationDTO[]>([]);
+  const [unread, setUnread] = useState(0);
+  const [channels, setChannels] = useState<{ email: boolean; telegram: boolean }>({
+    email: false,
+    telegram: false,
+  });
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifLoading, setNotifLoading] = useState(false);
+
+  const loadNotifications = useCallback(async () => {
+    if (!user) return;
+    try {
+      const res = await apiClient.getNotifications();
+      setNotifications(res.items);
+      setUnread(res.unread);
+      if (res.channels) setChannels(res.channels);
+    } catch {
+      // silent polling failure
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user) {
+      setNotifications([]);
+      setUnread(0);
+      return;
+    }
+    loadNotifications();
+    const timer = setInterval(loadNotifications, 30000);
+    const onFocus = () => loadNotifications();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [user?.id, loadNotifications]);
 
   if (!user) return null;
 
@@ -49,7 +107,12 @@ export const Navbar: React.FC<NavbarProps> = ({
     e.preventDefault();
     setMsg(null);
     try {
-      const res = await apiClient.updateProfile({ name: editName, gender: editGender });
+      const res = await apiClient.updateProfile({
+        name: editName,
+        gender: editGender,
+        telegramChatId: editTelegramChatId.trim(),
+        notifyEmail: editNotifyEmail,
+      });
       updateUserLocal(res.user);
       if (currPass && newPass) {
         await apiClient.changePassword(currPass, newPass);
@@ -59,6 +122,16 @@ export const Navbar: React.FC<NavbarProps> = ({
       setMsg({ type: 'ok', text: 'اطلاعات حساب ذخیره شد.' });
     } catch (err: any) {
       setMsg({ type: 'err', text: err?.message || 'خطا در ذخیره پروفایل' });
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await apiClient.markNotificationsRead();
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      setUnread(0);
+    } catch {
+      // ignore
     }
   };
 
@@ -165,8 +238,29 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => {
+                setNotifOpen(true);
+                setNotifLoading(true);
+                loadNotifications().finally(() => setNotifLoading(false));
+              }}
+              className="relative p-2 rounded-xl bg-white/10 hover:bg-white/20 text-sand-100 transition"
+              title="اعلان‌ها"
+              aria-label="اعلان‌ها"
+            >
+              <Bell className="w-4 h-4" />
+              {unread > 0 && (
+                <span className="absolute -top-1.5 -left-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-sand text-burgundy text-[10px] font-black flex items-center justify-center shadow">
+                  {unread > 9 ? '۹+' : unread}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 setEditName(user.name);
                 setEditGender(user.gender || 'male');
+                setEditTelegramChatId(user.telegramChatId || '');
+                setEditNotifyEmail(user.notifyEmail !== false);
                 setMsg(null);
                 setProfileOpen(true);
               }}
@@ -193,6 +287,107 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
       </header>
+
+      {/* Notifications Modal */}
+      {notifOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-sand-50 border border-sand-300 rounded-3xl w-full max-w-md max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div className="p-5 bg-burgundy text-sand-50 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Bell className="w-5 h-5" />
+                <div>
+                  <h3 className="font-extrabold text-base">اعلان‌ها</h3>
+                  <p className="text-[11px] text-sand-200/80">
+                    {unread > 0 ? `${unread} اعلان خوانده‌نشده` : 'همه اعلان‌ها خوانده شده‌اند'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNotifOpen(false)}
+                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 transition"
+                title="بستن"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 overflow-y-auto space-y-2.5 flex-1">
+              {notifLoading && notifications.length === 0 ? (
+                <div className="p-8 text-center text-xs font-bold text-sage-600">
+                  در حال دریافت اعلان‌ها...
+                </div>
+              ) : notifications.length === 0 ? (
+                <div className="p-8 text-center">
+                  <Bell className="w-9 h-9 text-burgundy/50 mx-auto mb-2" />
+                  <div className="text-sm font-bold text-burgundy mb-1">هنوز اعلانی نداری</div>
+                  <p className="text-[11px] text-sage-600 leading-relaxed">
+                    وقتی طرف مقابلت از لینک اشتراک‌گذاری «بله» بزند یا زمان قرارت نزدیک شود،
+                    اعلانش اینجا می‌آید.
+                  </p>
+                </div>
+              ) : (
+                notifications.map((n) => (
+                  <div
+                    key={n.id}
+                    className={`p-3.5 rounded-2xl border ${
+                      n.isRead
+                        ? 'bg-white border-sand-200'
+                        : 'bg-white border-burgundy/30 shadow-sm'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <span className="w-8 h-8 rounded-xl bg-sand-100 flex items-center justify-center shrink-0">
+                        {n.type === 'reminder' ? (
+                          <Send className="w-4 h-4 text-burgundy" />
+                        ) : (
+                          <Heart className="w-4 h-4 text-burgundy" />
+                        )}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="text-xs font-extrabold text-burgundy-900">
+                            {n.title}
+                          </div>
+                          {!n.isRead && (
+                            <span className="w-2 h-2 rounded-full bg-burgundy shrink-0 mt-1" />
+                          )}
+                        </div>
+                        {n.body && (
+                          <p className="text-[11px] text-sage-700 leading-relaxed mt-1 whitespace-pre-line break-words">
+                            {n.body}
+                          </p>
+                        )}
+                        <div className="text-[10px] text-sage-500 mt-1.5">
+                          {formatNotifTime(n.createdAt)}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {notifications.length > 0 && (
+              <div className="p-4 border-t border-sand-200 bg-sand-50 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  disabled={unread === 0}
+                  onClick={handleMarkAllRead}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-burgundy text-sand-50 hover:bg-burgundy-600 text-xs font-bold transition disabled:opacity-40"
+                >
+                  <CheckCheck className="w-4 h-4" />
+                  <span>خواندن همه</span>
+                </button>
+                <span className="text-[10px] text-sage-600 flex items-center gap-1">
+                  <Mail className="w-3 h-3" />
+                  اعلان‌های درون‌سایتی همیشه فعال‌اند
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Profile Settings Modal */}
       {profileOpen && (
@@ -268,7 +463,51 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-sage/25">
+              <div className="pt-3 border-t border-sage/25 space-y-2.5">
+                <div className="text-xs font-bold text-burgundy flex items-center gap-1.5">
+                  <Bell className="w-3.5 h-3.5" />
+                  <span>اعلان‌ها</span>
+                </div>
+                <label className="flex items-start gap-2 text-xs text-burgundy-900 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={editNotifyEmail}
+                    onChange={(e) => setEditNotifyEmail(e.target.checked)}
+                    className="mt-0.5 accent-burgundy"
+                  />
+                  <span className="leading-relaxed">
+                    دریافت اعلان پاسخ‌ها به ایمیل{' '}
+                    <span dir="ltr" className="font-mono text-[11px]">
+                      {user.email}
+                    </span>
+                    {!channels.email && (
+                      <span className="block text-[10px] text-sage-600 mt-0.5">
+                        ارسال ایمیل نیاز به تنظیم SMTP روی سرور دارد؛ اعلان درون‌سایتی همیشه فعال
+                        است.
+                      </span>
+                    )}
+                  </span>
+                </label>
+                <div>
+                  <label className="block text-[11px] font-bold text-burgundy-800 mb-1">
+                    Chat ID تلگرام (اختیاری)
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={editTelegramChatId}
+                    onChange={(e) => setEditTelegramChatId(e.target.value)}
+                    placeholder="مثلاً: 123456789"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-sage/40 text-xs text-left"
+                  />
+                  <p className="text-[10px] text-sage-600 mt-1 leading-relaxed">
+                    آیدی عددی‌ات را از ربات <span dir="ltr">@userinfobot</span> در تلگرام بگیر.
+                    {!channels.telegram && ' ارسال تلگرام نیاز به تنظیم ربات روی سرور دارد.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-sage/25">
                 <div className="text-xs font-bold text-burgundy mb-2">
                   تغییر رمز عبور (اختیاری)
                 </div>

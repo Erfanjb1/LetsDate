@@ -26,6 +26,10 @@ function normalizeApiUrl(rawUrl: string): string {
   if (url === '/api' || url.startsWith('/api/') || url.startsWith('/api?')) {
     return url;
   }
+  // Public invitation pages (/i/:slug) are also served by this function.
+  if (url === '/i' || url.startsWith('/i/') || url.startsWith('/i?')) {
+    return url;
+  }
   return '/api' + (url.startsWith('/') ? url : `/${url}`);
 }
 

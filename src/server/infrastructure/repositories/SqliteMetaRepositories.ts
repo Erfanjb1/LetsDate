@@ -12,6 +12,7 @@ import type {
 } from '../../../shared/types/domain';
 import { DEFAULT_THEMES } from '../../../shared/themes/themeRegistry';
 import type {
+  HtmlExportOptions,
   IAuditLogRepository,
   IHtmlExporter,
   ISystemSettingsRepository,
@@ -265,8 +266,11 @@ export class SqliteAuditLogRepository implements IAuditLogRepository {
 export class StandaloneHtmlExporter implements IHtmlExporter {
   constructor(private readonly themeRepo: IThemeRepository) {}
 
-  public compile(config: Parameters<typeof generateStandaloneInvitationHtml>[0]): string {
+  public compile(
+    config: Parameters<typeof generateStandaloneInvitationHtml>[0],
+    options?: HtmlExportOptions
+  ): string {
     const themes = this.themeRepo.listAll(false);
-    return generateStandaloneInvitationHtml(config, themes);
+    return generateStandaloneInvitationHtml(config, themes, options);
   }
 }

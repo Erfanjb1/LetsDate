@@ -119,6 +119,44 @@ export class SqliteDatabase {
       CREATE INDEX IF NOT EXISTS idx_audit_created_at ON audit_logs(created_at DESC);
     `);
 
+    // Incremental schema upgrades for existing databases
+    this.ensureColumn('users', 'telegram_chat_id', 'TEXT');
+    this.ensureColumn('users', 'notify_email', 'INTEGER NOT NULL DEFAULT 1');
+
+    this.ensureColumn('invitation_projects', 'share_slug', 'TEXT');
+    this.ensureColumn('invitation_projects', 'views_count', 'INTEGER NOT NULL DEFAULT 0');
+    this.ensureColumn('invitation_projects', 'yes_count', 'INTEGER NOT NULL DEFAULT 0');
+    this.ensureColumn('invitation_projects', 'date_at', 'TEXT');
+    this.ensureColumn('invitation_projects', 'date_location', 'TEXT');
+    this.ensureColumn('invitation_projects', 'reminder_sent', 'INTEGER NOT NULL DEFAULT 0');
+
+    this.db.exec(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_projects_share_slug
+        ON invitation_projects(share_slug);
+
+      CREATE TABLE IF NOT EXISTS invitation_responses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id INTEGER NOT NULL REFERENCES invitation_projects(id) ON DELETE CASCADE,
+        answers_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_responses_project
+        ON invitation_responses(project_id, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS notifications (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        project_id INTEGER REFERENCES invitation_projects(id) ON DELETE SET NULL,
+        type TEXT NOT NULL DEFAULT 'response',
+        title TEXT NOT NULL,
+        body TEXT NOT NULL DEFAULT '',
+        is_read INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_notifications_user
+        ON notifications(user_id, is_read, created_at DESC);
+    `);
+
     // Keep existing installations working after the LetsDate rebrand:
     // migrate the old demo account emails to the new domain.
     const legacyDemoEmails: Array<[string, string]> = [
@@ -131,6 +169,13 @@ export class SqliteDatabase {
     );
     for (const [oldEmail, newEmail] of legacyDemoEmails) {
       migrateDemoEmail.run(newEmail, oldEmail);
+    }
+  }
+
+  private ensureColumn(table: string, column: string, definition: string): void {
+    const columns = this.db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+    if (!columns.some((c) => c.name === column)) {
+      this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
     }
   }
 }

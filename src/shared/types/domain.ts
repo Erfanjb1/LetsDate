@@ -51,6 +51,12 @@ export interface InvitationConfig {
   celebrationMessage: string;
   passCodeLabel: string;
   questions: PostYesQuestion[];
+  // Optional extras (kept optional so older stored configs remain valid)
+  galleryPhotos?: string[];
+  musicUrl?: string | null;
+  musicBase64?: string | null;
+  musicName?: string | null;
+  occasion?: string | null;
 }
 
 export interface ThemePalette {
@@ -94,6 +100,8 @@ export interface UserDTO {
   downloadsCount?: number;
   lastLoginAt: string | null;
   createdAt: string;
+  telegramChatId?: string | null;
+  notifyEmail?: boolean;
 }
 
 export interface InvitationProjectDTO {
@@ -108,8 +116,51 @@ export interface InvitationProjectDTO {
   mechanic: ButtonMechanicType;
   downloadsCount: number;
   config: InvitationConfig;
+  shareSlug?: string | null;
+  viewsCount?: number;
+  yesCount?: number;
+  responsesCount?: number;
+  dateAt?: string | null;
+  dateLocation?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface SavedAnswer {
+  title: string;
+  answer: string | string[];
+}
+
+export interface InvitationResponseDTO {
+  id: number;
+  projectId: number;
+  answers: Record<string, SavedAnswer>;
+  createdAt: string;
+}
+
+export interface InvitationProjectStatsDTO {
+  projectId: number;
+  title: string;
+  partnerName: string;
+  shareSlug: string | null;
+  views: number;
+  yesCount: number;
+  responsesCount: number;
+  conversionRate: number;
+  dateAt: string | null;
+  dateLocation: string | null;
+  responses: InvitationResponseDTO[];
+}
+
+export interface NotificationDTO {
+  id: number;
+  userId: number;
+  projectId: number | null;
+  type: string;
+  title: string;
+  body: string;
+  isRead: boolean;
+  createdAt: string;
 }
 
 export interface PresetQuestionDTO {

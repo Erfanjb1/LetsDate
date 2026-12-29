@@ -3,6 +3,8 @@ import type {
   Gender,
   InvitationConfig,
   InvitationProjectDTO,
+  InvitationProjectStatsDTO,
+  NotificationDTO,
   PaginatedResult,
   PlatformStatsDTO,
   PresetQuestionDTO,
@@ -110,7 +112,12 @@ export const apiClient = {
     return request<{ user: UserDTO }>('/api/auth/me');
   },
 
-  updateProfile(data: { name?: string; gender?: Gender | null }) {
+  updateProfile(data: {
+    name?: string;
+    gender?: Gender | null;
+    telegramChatId?: string | null;
+    notifyEmail?: boolean;
+  }) {
     return request<{ user: UserDTO }>('/api/auth/profile', {
       method: 'PATCH',
       body: JSON.stringify(data),
@@ -144,6 +151,39 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify(data),
     });
+  },
+
+  // Sharing, public link, responses & notifications
+  ensureShare(projectId: number) {
+    return request<{ project: InvitationProjectDTO }>(`/api/projects/${projectId}/share`, {
+      method: 'POST',
+    });
+  },
+
+  updateShareSettings(
+    projectId: number,
+    data: { dateAt?: string | null; dateLocation?: string | null }
+  ) {
+    return request<{ project: InvitationProjectDTO }>(`/api/projects/${projectId}/share`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  getProjectStats(projectId: number) {
+    return request<{ stats: InvitationProjectStatsDTO }>(`/api/projects/${projectId}/stats`);
+  },
+
+  getNotifications() {
+    return request<{
+      items: NotificationDTO[];
+      unread: number;
+      channels?: { email: boolean; telegram: boolean };
+    }>('/api/notifications');
+  },
+
+  markNotificationsRead() {
+    return request<{ ok: boolean }>('/api/notifications/read-all', { method: 'POST' });
   },
 
   // Admin & User Management

@@ -17,6 +17,9 @@ import {
   ChevronUp,
   Check,
   BookOpenCheck,
+  Images,
+  Music,
+  Heart,
 } from 'lucide-react';
 import type {
   Gender,
@@ -32,6 +35,10 @@ import {
 } from '../../shared/presets/defaultPresets';
 import { BUTTON_MECHANICS } from '../../shared/generator/mechanicStrategies';
 import { generateStandaloneInvitationHtml } from '../../shared/generator/standaloneHtmlBuilder';
+import {
+  OCCASION_TEMPLATES,
+  applyOccasionTemplate,
+} from '../../shared/presets/occasionTemplates';
 import { useAuth } from '../context/AuthContext';
 import {
   apiClient,
@@ -50,6 +57,32 @@ interface StudioBuilderProps {
 
 type BuilderStep = 1 | 2 | 3 | 4;
 
+const THEME_FILTERS = [
+  { id: 'all', label: 'همه' },
+  { id: 'romantic', label: 'رمانتیک' },
+  { id: 'luxury', label: 'لوکس' },
+  { id: 'dark', label: 'شبانه' },
+  { id: 'nature', label: 'طبیعت' },
+  { id: 'minimal', label: 'مینیمال' },
+];
+
+const THEME_CATEGORY: Record<string, string> = {
+  'nasim-classic': 'romantic',
+  'lavender-dream': 'romantic',
+  'sunset-terracotta': 'romantic',
+  'sakura-blossom': 'romantic',
+  'velvet-burgundy': 'luxury',
+  'royal-champagne': 'luxury',
+  'midnight-starlight': 'dark',
+  'cyber-romance': 'dark',
+  'editorial-noir': 'minimal',
+  'emerald-garden': 'nature',
+  'ocean-pearl': 'nature',
+};
+
+const MAX_GALLERY_PHOTOS = 6;
+const MAX_MUSIC_BYTES = 3 * 1024 * 1024;
+
 export const StudioBuilder: React.FC<StudioBuilderProps> = ({
   activeProjectId,
   projectTitle,
@@ -64,12 +97,15 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
   const [previewNonce, setPreviewNonce] = useState(0);
   const [copyAccordionOpen, setCopyAccordionOpen] = useState(false);
   const [presetModalOpen, setPresetModalOpen] = useState(false);
+  const [themeFilter, setThemeFilter] = useState('all');
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const senderFileRef = useRef<HTMLInputElement>(null);
   const partnerFileRef = useRef<HTMLInputElement>(null);
+  const galleryFileRef = useRef<HTMLInputElement>(null);
+  const musicFileRef = useRef<HTMLInputElement>(null);
 
   const livePreviewHtml = useMemo(() => {
     return generateStandaloneInvitationHtml(config, themes);
@@ -99,9 +135,95 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
       ...freshDefaults,
       senderPhotoBase64: config.senderPhotoBase64,
       partnerPhotoBase64: config.partnerPhotoBase64,
+      galleryPhotos: config.galleryPhotos || [],
+      musicUrl: config.musicUrl || null,
+      musicBase64: config.musicBase64 || null,
+      musicName: config.musicName || null,
       noPhotoFallback: config.noPhotoFallback,
       themeId: config.themeId,
       mechanic: config.mechanic,
+      occasion: null,
+    });
+  };
+
+  const handleOccasionSelect = (templateId: string) => {
+    const next = applyOccasionTemplate(templateId, config);
+    onChangeConfig(next);
+    const tpl = OCCASION_TEMPLATES.find((t) => t.id === templateId);
+    showNotice('ok', `قالب «${tpl?.titleFa || ''}» اعمال شد؛ حالا می‌توانی همه‌چیز را دلخواه تغییر دهی.`);
+  };
+
+  const handleGalleryUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const current = config.galleryPhotos || [];
+    const remaining = MAX_GALLERY_PHOTOS - current.length;
+    if (remaining <= 0) {
+      showNotice('err', `حداکثر ${MAX_GALLERY_PHOTOS} عکس می‌توانی به آلبوم اضافه کنی.`);
+      return;
+    }
+    const selected = Array.from(files).slice(0, remaining);
+    try {
+      const prepared = await Promise.all(selected.map((file) => compressImageFileToBase64(file, 900)));
+      updateField('galleryPhotos', [...current, ...prepared]);
+      showNotice(
+        'ok',
+        selected.length < files.length
+          ? `${selected.length} عکس اضافه شد؛ ظرفیت آلبوم تکمیل شد.`
+          : `${selected.length} عکس به آلبوم اضافه شد.`
+      );
+    } catch (err: any) {
+      showNotice('err', err?.message || 'خطا در پردازش عکس‌های آلبوم');
+    } finally {
+      if (galleryFileRef.current) galleryFileRef.current.value = '';
+    }
+  };
+
+  const removeGalleryPhoto = (index: number) => {
+    const next = (config.galleryPhotos || []).filter((_, i) => i !== index);
+    updateField('galleryPhotos', next);
+  };
+
+  const handleMusicUpload = (file?: File) => {
+    if (!file) return;
+    if (!file.type.startsWith('audio/')) {
+      showNotice('err', 'لطفاً یک فایل صوتی معتبر انتخاب کن.');
+      return;
+    }
+    if (file.size > MAX_MUSIC_BYTES) {
+      showNotice('err', 'حجم فایل موسیقی باید کمتر از ۳ مگابایت باشد.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => showNotice('err', 'خطا در خواندن فایل موسیقی.');
+    reader.onload = () => {
+      onChangeConfig({
+        ...config,
+        musicBase64: String(reader.result),
+        musicName: file.name,
+        musicUrl: '',
+      });
+      showNotice('ok', 'موسیقی پس‌زمینه اضافه شد.');
+    };
+    reader.readAsDataURL(file);
+    if (musicFileRef.current) musicFileRef.current.value = '';
+  };
+
+  const handleMusicUrlChange = (value: string) => {
+    const trimmed = value.trim();
+    onChangeConfig({
+      ...config,
+      musicUrl: value,
+      musicBase64: trimmed ? null : config.musicBase64,
+      musicName: trimmed ? null : config.musicName,
+    });
+  };
+
+  const removeMusic = () => {
+    onChangeConfig({
+      ...config,
+      musicUrl: '',
+      musicBase64: null,
+      musicName: null,
     });
   };
 
@@ -242,6 +364,9 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
 
   const matchingPresets = presets.filter((p) => p.language === config.language);
   const otherPresets = presets.filter((p) => p.language !== config.language);
+  const filteredThemes = themes.filter(
+    (t) => themeFilter === 'all' || THEME_CATEGORY[t.id] === themeFilter
+  );
 
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6">
@@ -340,6 +465,45 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                     نام‌ها را وارد کن و اگر دوست داشتی عکس اضافه کن؛ همه‌چیز را همین‌جا در
                     پیش‌نمایش می‌بینی.
                   </p>
+                </div>
+
+                {/* Occasion templates */}
+                <div className="p-4 rounded-2xl bg-sand-50 border border-sand-200">
+                  <div className="mb-3">
+                    <h3 className="text-sm font-extrabold text-burgundy flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4" />
+                      <span>شروع سریع با یک قالب آماده</span>
+                    </h3>
+                    <p className="text-[11px] text-sage-600 mt-1">
+                      یکی را انتخاب کن تا متن‌ها، تم و سوال‌هایش اعمال شود؛ بعد می‌توانی همه را
+                      ویرایش کنی.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                    {OCCASION_TEMPLATES.map((tpl) => {
+                      const selected = config.occasion === tpl.id;
+                      return (
+                        <button
+                          key={tpl.id}
+                          type="button"
+                          onClick={() => handleOccasionSelect(tpl.id)}
+                          className={`text-right p-3 rounded-2xl border-2 transition ${
+                            selected
+                              ? 'border-burgundy bg-white shadow-sm'
+                              : 'border-sand-200 bg-white/70 hover:border-sage'
+                          }`}
+                        >
+                          <div className="text-xl mb-1">{tpl.emoji}</div>
+                          <div className="text-xs font-extrabold text-burgundy-900">
+                            {tpl.titleFa}
+                          </div>
+                          <div className="text-[10px] text-sage-600 leading-relaxed mt-0.5">
+                            {tpl.subtitleFa}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 {/* Gender & Output Language */}
@@ -562,6 +726,122 @@ English
                   </div>
                 </div>
 
+                {/* Photo album */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-sand-50 border border-sand-300">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-burgundy flex items-center gap-1.5">
+                        <Images className="w-4 h-4" />
+                        <span>آلبوم عکس (اختیاری)</span>
+                      </h3>
+                      <p className="text-xs text-sage-600 mt-1">
+                        تا {MAX_GALLERY_PHOTOS} عکس برای نمایش کنار دعوت‌نامه
+                      </p>
+                    </div>
+                    <span className="text-[11px] font-bold text-sage-600">
+                      {(config.galleryPhotos || []).length} / {MAX_GALLERY_PHOTOS}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
+                    {(config.galleryPhotos || []).map((photo, idx) => (
+                      <div key={idx} className="relative group">
+                        <img
+                          src={photo}
+                          alt={`آلبوم ${idx + 1}`}
+                          className="w-full aspect-square object-cover rounded-xl border-2 border-sand shadow-sm"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeGalleryPhoto(idx)}
+                          className="absolute top-1.5 left-1.5 p-1 rounded-lg bg-white/90 text-burgundy hover:bg-burgundy hover:text-sand-50 shadow"
+                          title="حذف عکس"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                    {(config.galleryPhotos || []).length < MAX_GALLERY_PHOTOS && (
+                      <button
+                        type="button"
+                        onClick={() => galleryFileRef.current?.click()}
+                        className="aspect-square rounded-xl border-2 border-dashed border-sage/60 bg-white hover:border-burgundy hover:bg-sand-100 flex flex-col items-center justify-center gap-1 text-sage-600 hover:text-burgundy transition"
+                      >
+                        <ImagePlus className="w-5 h-5" />
+                        <span className="text-[10px] font-bold">افزودن عکس</span>
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    ref={galleryFileRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => handleGalleryUpload(e.target.files)}
+                  />
+                </div>
+
+                {/* Background music */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-sand-50 border border-sand-300 space-y-3">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-burgundy flex items-center gap-1.5">
+                      <Music className="w-4 h-4" />
+                      <span>موسیقی پس‌زمینه (اختیاری)</span>
+                    </h3>
+                    <p className="text-xs text-sage-600 mt-1 leading-relaxed">
+                      یک فایل کوتاه (حداکثر ۳ مگابایت) یا لینک مستقیم آهنگ بگذار؛ با اولین لمس
+                      مخاطب پخش می‌شود و دکمه 🎵 برای قطع/پخش دارد.
+                    </p>
+                  </div>
+                  {(config.musicBase64 || config.musicUrl) && (
+                    <div className="p-3 rounded-xl bg-white border border-sand-200 space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-xs font-bold text-burgundy">
+                        <span className="truncate" dir="ltr">
+                          {config.musicName || config.musicUrl}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={removeMusic}
+                          className="p-1.5 rounded-lg bg-burgundy-50 text-burgundy hover:bg-burgundy-100 shrink-0"
+                          title="حذف موسیقی"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <audio
+                        controls
+                        src={config.musicBase64 || config.musicUrl || undefined}
+                        className="w-full h-9"
+                      />
+                    </div>
+                  )}
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      ref={musicFileRef}
+                      type="file"
+                      accept="audio/*"
+                      className="hidden"
+                      onChange={(e) => handleMusicUpload(e.target.files?.[0])}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => musicFileRef.current?.click()}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-burgundy text-sand-50 text-xs font-bold hover:bg-burgundy-600 transition shrink-0"
+                    >
+                      <Music className="w-3.5 h-3.5" />
+                      <span>انتخاب فایل صوتی</span>
+                    </button>
+                    <input
+                      type="url"
+                      dir="ltr"
+                      value={config.musicUrl || ''}
+                      onChange={(e) => handleMusicUrlChange(e.target.value)}
+                      placeholder="یا لینک مستقیم آهنگ: https://...mp3"
+                      className="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-sage/40 focus:border-burgundy outline-none text-xs text-left"
+                    />
+                  </div>
+                </div>
+
                 {/* Optional Text Customization Accordion */}
                 <div className="rounded-2xl border border-sage/35 overflow-hidden">
                   <button
@@ -655,20 +935,83 @@ English
                   </p>
                 </div>
 
+                <div className="flex flex-wrap gap-2">
+                  {THEME_FILTERS.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setThemeFilter(f.id)}
+                      className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold border transition ${
+                        themeFilter === f.id
+                          ? 'bg-burgundy text-sand-50 border-burgundy shadow-sm'
+                          : 'bg-white text-burgundy-800 border-sand-300 hover:bg-sand-100'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  {themes.map((t) => {
+                  {filteredThemes.map((t) => {
                     const selected = config.themeId === t.id;
                     return (
                       <button
                         key={t.id}
                         type="button"
                         onClick={() => updateField('themeId', t.id)}
-                        className={`text-right p-4 rounded-2xl border-2 transition relative flex flex-col justify-between gap-3 ${
+                        className={`text-right p-3.5 rounded-2xl border-2 transition relative flex flex-col justify-between gap-3 ${
                           selected
                             ? 'border-burgundy bg-sand-100/80 shadow-md'
                             : 'border-sand-200 bg-sand-50/40 hover:border-sage'
                         }`}
                       >
+                        {/* Mini live-style preview of this theme */}
+                        <div
+                          className="w-full rounded-2xl p-2.5 border overflow-hidden"
+                          style={{ background: t.bgGradient, borderColor: t.cardBorder }}
+                        >
+                          <div
+                            className="rounded-xl p-3 border text-center"
+                            style={{
+                              background: t.cardBg,
+                              borderColor: t.cardBorder,
+                              boxShadow: t.cardShadow,
+                            }}
+                          >
+                            <div
+                              className="text-[10px] font-black leading-snug"
+                              style={{ color: t.textMain }}
+                            >
+                              یه سؤال خیلی خاص
+                            </div>
+                            <div
+                              className="text-[9px] mt-1 leading-relaxed"
+                              style={{ color: t.textMuted }}
+                            >
+                              افتخار یه قرار عاشقانه رو به من می‌دی؟
+                            </div>
+                            <div className="flex items-center justify-center gap-1.5 mt-2">
+                              <span
+                                className="text-[8px] font-bold px-2.5 py-1 rounded-full text-white"
+                                style={{ background: t.primaryGradient }}
+                              >
+                                بله 💖
+                              </span>
+                              <span
+                                className="text-[8px] font-bold px-2 py-1 rounded-full"
+                                style={{
+                                  background: t.cardBg,
+                                  color: t.textMuted,
+                                  border: `1px solid ${t.cardBorder}`,
+                                }}
+                              >
+                                نه 🙈
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
                         <div className="flex items-start justify-between gap-2 w-full">
                           <div className="flex items-center gap-2">
                             <span className="text-2xl">{t.badgeEmoji}</span>

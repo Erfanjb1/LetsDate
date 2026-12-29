@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type NextFunction, type Request, type Response } from 'express';
 import type { AppContainer } from './container';
 import {
   clearSessionCookie,
@@ -72,6 +72,9 @@ export function buildApiRouter(container: AppContainer): Router {
       const updated = container.authService.updateOwnProfile(req.user!.id, {
         name: req.body.name,
         gender: req.body.gender,
+        telegramChatId: req.body.telegramChatId,
+        notifyEmail:
+          typeof req.body.notifyEmail === 'boolean' ? req.body.notifyEmail : undefined,
       });
       res.json({ user: updated });
     } catch (e) {
@@ -144,6 +147,92 @@ export function buildApiRouter(container: AppContainer): Router {
       next(e);
     }
   });
+
+  // =========================================================================
+  // SHARE LINKS, RESPONSES & ANALYTICS
+  // =========================================================================
+  router.post('/projects/:id/share', requireAuth, (req, res, next) => {
+    try {
+      const project = container.shareService.ensureShare(req.user!, Number(req.params.id));
+      res.json({ project });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  router.patch('/projects/:id/share', requireAuth, (req, res, next) => {
+    try {
+      const project = container.shareService.updateShareSettings(
+        req.user!,
+        Number(req.params.id),
+        {
+          dateAt: req.body.dateAt,
+          dateLocation: req.body.dateLocation,
+        }
+      );
+      res.json({ project });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  router.get('/projects/:id/stats', requireAuth, (req, res, next) => {
+    try {
+      const stats = container.shareService.getStats(req.user!, Number(req.params.id));
+      res.json({ stats });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // Public response submission from the shared invitation page
+  router.post('/public/invitations/:slug/respond', async (req, res, next) => {
+    try {
+      const out = await container.shareService.submitPublicResponse(
+        String(req.params.slug),
+        req.body?.answers
+      );
+      res.json(out);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // =========================================================================
+  // NOTIFICATIONS & REMINDERS
+  // =========================================================================
+  router.get('/notifications', requireAuth, (req, res, next) => {
+    try {
+      res.json(container.notificationService.listForUser(req.user!.id));
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  router.post('/notifications/read-all', requireAuth, (req, res, next) => {
+    try {
+      container.notificationService.markAllRead(req.user!.id);
+      res.json({ ok: true });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  const runReminders = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const cronSecret = process.env.CRON_SECRET?.trim();
+      if (cronSecret && req.headers.authorization !== `Bearer ${cronSecret}`) {
+        res.status(401).json({ error: 'Unauthorized' });
+        return;
+      }
+      const result = await container.shareService.dispatchDueReminders();
+      res.json({ ok: true, ...result });
+    } catch (e) {
+      next(e);
+    }
+  };
+  router.get('/cron/reminders', runReminders);
+  router.post('/cron/reminders', runReminders);
 
   // =========================================================================
   // ADMIN & SUPER ADMIN ROUTES (User Management, Stats, Presets)
