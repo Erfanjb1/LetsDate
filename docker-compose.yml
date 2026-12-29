@@ -1,0 +1,30 @@
+services:
+  app:
+    build: .
+    image: delnameh-invitation-studio:latest
+    container_name: delnameh-studio
+    ports:
+      - "${HOST_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      SQLITE_DB_PATH: /app/data/studio.sqlite
+      APP_JWT_SECRET: ${APP_JWT_SECRET:-change-me-in-production-delnameh-2026}
+    volumes:
+      - delnameh_data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  delnameh_data:

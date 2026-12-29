@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-burgundy: #590907;
+  --brand-sand: #E8D2B5;
+  --brand-sage: #A5A79B;
+  --surface-ivory: #FCF9F4;
+}
+
+html {
+  font-family: 'Vazirmatn', Tahoma, system-ui, -apple-system, sans-serif;
+  background-color: #FCF9F4;
+  color: #2B0403;
+}
+
+/* Refined custom scrollbar matching #A5A79B & #E8D2B5 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #F7EFE3;
+}
+::-webkit-scrollbar-thumb {
+  background: #A5A79B;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #590907;
+}
