@@ -110,6 +110,31 @@ docker run -d --name delnameh-studio -p 3000:3000 \
 > اگر می‌خواهید دیتابیس فعلی `data/studio.sqlite` را داخل داکر داشته باشید، می‌توانید به‌جای والیوم نام‌دار، پوشه `data` را bind mount کنید:
 > `docker run ... -v "$(pwd)/data:/app/data" ...`
 
+### انتشار ایمیج روی GHCR (GitHub Container Registry)
+
+ورک‌فلو `.github/workflows/docker-publish.yml` با هر push روی `main` (و تگ‌های `v*`) یا اجرای دستی، ایمیج را بیلد و به‌صورت عمومی روی GHCR منتشر می‌کند:
+
+- **ایمیج عمومی:** `ghcr.io/erfanjb1/delnameh-invitation-studio:latest`
+- **تگ‌ها:** `latest`، `main`، `sha-<commit>`، و برای تگ‌های نسخه `vX.Y.Z` تگ‌های `X.Y.Z` و `X.Y`
+
+```bash
+# اجرای مستقیم ایمیج منتشرشده (بدون نیاز به بیلد محلی)
+docker run -d --name delnameh-studio -p 3000:3000 \
+  -e APP_JWT_SECRET="یک-کلید-تصادفی-طولانی" \
+  -v delnameh_data:/app/data \
+  ghcr.io/erfanjb1/delnameh-invitation-studio:latest
+```
+
+### انتشار دستی روی Docker Hub (اختیاری)
+
+اگر خواستید همین ایمیج را روی Docker Hub هم داشته باشید (نیاز به حساب Docker Hub و `docker login`):
+
+```bash
+docker login
+docker tag delnameh-invitation-studio:latest <DOCKERHUB_USERNAME>/delnameh-invitation-studio:latest
+docker push <DOCKERHUB_USERNAME>/delnameh-invitation-studio:latest
+```
+
 ---
 
 ## ▲ استقرار روی Vercel (حالت دمو)
