@@ -3,9 +3,9 @@ import type { ThemePalette } from '../types/domain';
 export const DEFAULT_THEMES: ThemePalette[] = [
   {
     id: 'nasim-classic',
-    nameFa: 'نسیم رویایی (تم اصلی صورتی رمانتیک)',
-    nameEn: 'Classic Nasim Rose',
-    descriptionFa: 'تم اصلی و امضای اختصاصی شما با طیف صورتی ملایم، افکت گلس‌مورفیسم و قلب‌های شناور',
+    nameFa: 'رویای صورتی',
+    nameEn: 'Pink Dream',
+    descriptionFa: 'طیف صورتی ملایم با افکت شیشه‌ای و قلب‌های شناور؛ لطیف و عاشقانه',
     badgeEmoji: '🌸',
     isDark: false,
     isFeatured: true,
@@ -31,9 +31,9 @@ export const DEFAULT_THEMES: ThemePalette[] = [
   },
   {
     id: 'velvet-burgundy',
-    nameFa: 'زرشکی سلطنتی و شامپاینی (تم اختصاصی برند)',
-    nameEn: 'Velvet Burgundy & Sand',
-    descriptionFa: 'ترکیب اصیل و لوکس زرشکی تیره (#590907)، کرم شامپاینی (#E8D2B5) و خاکی زیتونی (#A5A79B)',
+    nameFa: 'زرشکی و شامپاینی',
+    nameEn: 'Burgundy & Sand',
+    descriptionFa: 'ترکیب گرم و شیک زرشکی، کرم شامپاینی و خاکی زیتونی',
     badgeEmoji: '🍷',
     isDark: false,
     isFeatured: true,
@@ -221,8 +221,8 @@ export const DEFAULT_THEMES: ThemePalette[] = [
   },
   {
     id: 'ocean-pearl',
-    nameFa: 'نسیم اقیانوس و مروارید',
-    nameEn: 'Ocean Pearl Serenade',
+    nameFa: 'اقیانوس و مروارید',
+    nameEn: 'Ocean Pearl',
     descriptionFa: 'آبی فیروزه‌ای زلال با درخشش صدفی و حباب‌های آرام‌بخش دریایی',
     badgeEmoji: '🌊',
     isDark: false,

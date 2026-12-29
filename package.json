@@ -1,8 +1,8 @@
 {
-  "name": "delkadeh-invitation-studio",
+  "name": "letsdate",
   "version": "1.0.0",
   "private": true,
-  "description": "SOLID Scalable Interactive Invitation Platform with SQLite, RBAC (User/Admin/SuperAdmin), 11 Themes & Standalone HTML Exporter",
+  "description": "LetsDate — build and share interactive romantic date invitations",
   "type": "module",
   "engines": {
     "node": "22.x"

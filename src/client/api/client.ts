@@ -16,11 +16,12 @@ import type {
   UserStatus,
 } from '../../shared/types/domain';
 
-const TOKEN_STORAGE_KEY = 'delnameh_persistent_auth_token_v1';
+const TOKEN_STORAGE_KEY = 'letsdate_auth_token_v1';
+const LEGACY_TOKEN_STORAGE_KEY = 'delnameh_persistent_auth_token_v1';
 
 export function getStoredToken(): string | null {
   try {
-    return localStorage.getItem(TOKEN_STORAGE_KEY);
+    return localStorage.getItem(TOKEN_STORAGE_KEY) || localStorage.getItem(LEGACY_TOKEN_STORAGE_KEY);
   } catch {
     return null;
   }
@@ -30,8 +31,10 @@ export function setStoredToken(token: string | null): void {
   try {
     if (token) {
       localStorage.setItem(TOKEN_STORAGE_KEY, token);
+      localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
     } else {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
+      localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
     }
   } catch {
     // ignore storage errors

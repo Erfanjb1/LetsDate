@@ -40,11 +40,11 @@ export class DatabaseSeeder {
       }
     }
 
-    if (!this.userRepo.findByEmail('superadmin@delnameh.ir')) {
+    if (!this.userRepo.findByEmail('superadmin@letsdate.app')) {
       const superHash = await this.passwordHasher.hash('SuperAdmin@123');
       const superUser = this.userRepo.create({
-        name: 'سوپر ادمین کل سیستم',
-        email: 'superadmin@delnameh.ir',
+        name: 'مدیر ارشد',
+        email: 'superadmin@letsdate.app',
         passwordHash: superHash,
         role: 'super_admin',
         status: 'active',
@@ -53,8 +53,8 @@ export class DatabaseSeeder {
 
       const adminHash = await this.passwordHasher.hash('Admin@123');
       this.userRepo.create({
-        name: 'سارا محمدی (ادمین سایت)',
-        email: 'admin@delnameh.ir',
+        name: 'ادمین سایت',
+        email: 'admin@letsdate.app',
         passwordHash: adminHash,
         role: 'admin',
         status: 'active',
@@ -62,27 +62,27 @@ export class DatabaseSeeder {
       });
 
       const userHash = await this.passwordHasher.hash('User@123');
-      const erfan = this.userRepo.create({
-        name: 'عرفان رضایی',
-        email: 'erfan@delnameh.ir',
+      const demoUser = this.userRepo.create({
+        name: 'کاربر نمونه',
+        email: 'user@letsdate.app',
         passwordHash: userHash,
         role: 'user',
         status: 'active',
         gender: 'male',
       });
 
-      // Sample invitation projects for Erfan
-      const faCfg = createDefaultInvitationConfig('fa', 'male', 'عرفان', 'نسیم');
+      // Sample invitation projects for the demo account
+      const faCfg = createDefaultInvitationConfig('fa', 'male', 'کاربر نمونه', 'سارا');
       faCfg.themeId = 'nasim-classic';
       faCfg.mechanic = 'runaway-dodge';
-      const p1 = this.projectRepo.create(erfan.id, 'دعوت‌نامه اختصاصی نسیم ✨', faCfg);
+      const p1 = this.projectRepo.create(demoUser.id, 'دعوت‌نامه نمونه برای سارا ✨', faCfg);
       this.projectRepo.incrementDownloads(p1.id);
       this.projectRepo.incrementDownloads(p1.id);
 
-      const burgundyCfg = createDefaultInvitationConfig('fa', 'male', 'عرفان', 'نسیم');
+      const burgundyCfg = createDefaultInvitationConfig('fa', 'male', 'کاربر نمونه', 'سارا');
       burgundyCfg.themeId = 'velvet-burgundy';
       burgundyCfg.mechanic = 'broken-hinge-parachute';
-      const p2 = this.projectRepo.create(erfan.id, 'تم زرشکی سلطنتی برای نسیم 🍷', burgundyCfg);
+      const p2 = this.projectRepo.create(demoUser.id, 'دعوت‌نامه نمونه با تم زرشکی 🍷', burgundyCfg);
       this.projectRepo.incrementDownloads(p2.id);
 
       // Seed additional realistic users to showcase User Management filtering & pagination
@@ -165,7 +165,7 @@ export class DatabaseSeeder {
         action: 'SYSTEM_INITIALIZED',
         targetType: 'system',
         targetId: '1',
-        details: 'راه‌اندازی اولیه پایگاه داده SQLite با ۱۱ تم و بانک سوالات آماده',
+        details: 'راه‌اندازی اولیه LetsDate با تم‌ها و سوالات آماده',
       });
     }
   }

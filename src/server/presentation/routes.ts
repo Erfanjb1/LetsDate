@@ -16,7 +16,7 @@ export function buildApiRouter(container: AppContainer): Router {
 
   // Health & Public Bootstrap
   router.get('/health', (_req, res) => {
-    res.json({ status: 'ok', engine: 'SQLite-WAL', architecture: 'SOLID' });
+    res.json({ status: 'ok', service: 'letsdate' });
   });
 
   router.get('/catalog/bootstrap', (_req, res, next) => {

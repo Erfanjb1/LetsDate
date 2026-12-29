@@ -13,7 +13,7 @@ export function resolveDatabasePath(): string {
     return path.resolve(process.env.SQLITE_DB_PATH);
   }
   if (process.env.VERCEL) {
-    return '/tmp/delnameh-studio/studio.sqlite';
+    return '/tmp/letsdate/studio.sqlite';
   }
   return path.resolve(process.cwd(), 'data', 'studio.sqlite');
 }
@@ -118,5 +118,19 @@ export class SqliteDatabase {
 
       CREATE INDEX IF NOT EXISTS idx_audit_created_at ON audit_logs(created_at DESC);
     `);
+
+    // Keep existing installations working after the LetsDate rebrand:
+    // migrate the old demo account emails to the new domain.
+    const legacyDemoEmails: Array<[string, string]> = [
+      ['superadmin@delnameh.ir', 'superadmin@letsdate.app'],
+      ['admin@delnameh.ir', 'admin@letsdate.app'],
+      ['erfan@delnameh.ir', 'user@letsdate.app'],
+    ];
+    const migrateDemoEmail = this.db.prepare(
+      `UPDATE OR IGNORE users SET email = ? WHERE email = ?`
+    );
+    for (const [oldEmail, newEmail] of legacyDemoEmails) {
+      migrateDemoEmail.run(newEmail, oldEmail);
+    }
   }
 }

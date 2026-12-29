@@ -11,7 +11,7 @@ export class HmacTokenService implements ITokenService {
     this.secret =
       secret ||
       process.env.APP_JWT_SECRET ||
-      'delnameh-studio-solid-persistent-hmac-secret-2026-v1';
+      'letsdate-session-secret-change-in-production-2026';
     this.ttlSeconds = ttlSeconds;
   }
 

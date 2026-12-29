@@ -189,7 +189,7 @@ export const AdminPanelView: React.FC = () => {
       setNewPresetTitle('');
       await fetchPresets();
       await refreshCatalog();
-      showToast('سوال آماده جدید به بانک سوالات سایت اضافه شد ✨');
+      showToast('سوال آماده اضافه شد.');
     } catch (err: any) {
       alert(err?.message || 'خطا در ثبت سوال آماده');
     }
@@ -204,10 +204,10 @@ export const AdminPanelView: React.FC = () => {
         <div>
           <h1 className="text-2xl font-black text-burgundy flex items-center gap-2">
             <Users className="w-6 h-6" />
-            <span>پنل مدیریت کاربران و محتوای سایت (ادمین)</span>
+            <span>مدیریت کاربران و محتوا</span>
           </h1>
           <p className="text-xs sm:text-sm text-sage-600 mt-1">
-            جستجو، فیلتر و صفحه‌بندی بهینه سمت سرور (SQLite Indexed) مناسب مدیریت ۱۰۰۰+ کاربر همزمان
+            کاربران، دعوت‌نامه‌ها و سوال‌های آماده را مدیریت کن.
           </p>
         </div>
 
@@ -229,7 +229,7 @@ export const AdminPanelView: React.FC = () => {
               subTab === 'projects' ? 'bg-burgundy text-sand-50 shadow-sm' : 'text-burgundy-900'
             }`}
           >
-            پروژه‌های کاربران ({stats?.totalProjects ?? '...'})
+            دعوت‌نامه‌های کاربران ({stats?.totalProjects ?? '...'})
           </button>
           <button
             type="button"
@@ -238,7 +238,7 @@ export const AdminPanelView: React.FC = () => {
               subTab === 'presets' ? 'bg-burgundy text-sand-50 shadow-sm' : 'text-burgundy-900'
             }`}
           >
-            بانک سوالات آماده
+            سوال‌های آماده
           </button>
         </div>
       </div>
@@ -265,18 +265,18 @@ export const AdminPanelView: React.FC = () => {
               {stats.totalAdmins + stats.totalSuperAdmins}
             </div>
             <div className="text-[11px] text-sage-600 font-semibold mt-1">
-              {stats.totalSuperAdmins} سوپر ادمین • {stats.totalAdmins} ادمین
+              {stats.totalSuperAdmins} مدیر ارشد • {stats.totalAdmins} ادمین
             </div>
           </div>
           <div className="bg-white p-5 rounded-3xl border border-sand-300 shadow-sm">
             <div className="text-xs font-bold text-sage-600 mb-1">کل دعوت‌نامه‌های ساخته‌شده</div>
             <div className="text-3xl font-black text-burgundy">{stats.totalProjects}</div>
-            <div className="text-[11px] text-sage-600 font-semibold mt-1">ذخیره‌شده در SQLite</div>
+            <div className="text-[11px] text-sage-600 font-semibold mt-1">دعوت‌نامه‌های ثبت‌شده</div>
           </div>
           <div className="bg-white p-5 rounded-3xl border border-sand-300 shadow-sm">
             <div className="text-xs font-bold text-sage-600 mb-1">خروجی‌های HTML دانلودشده</div>
             <div className="text-3xl font-black text-burgundy">{stats.totalDownloads}</div>
-            <div className="text-[11px] text-sage-600 font-semibold mt-1">فایل تک‌صفحه‌ای مستقل</div>
+            <div className="text-[11px] text-sage-600 font-semibold mt-1">فایل آماده ارسال</div>
           </div>
         </div>
       )}
@@ -311,7 +311,7 @@ export const AdminPanelView: React.FC = () => {
               <option value="all">همه نقش‌ها</option>
               <option value="user">کاربران عادی</option>
               <option value="admin">ادمین‌ها</option>
-              <option value="super_admin">سوپر ادمین‌ها</option>
+              <option value="super_admin">مدیران ارشد</option>
             </select>
 
             <select
@@ -352,7 +352,7 @@ export const AdminPanelView: React.FC = () => {
                   <th className="py-3.5 px-4">ایمیل</th>
                   <th className="py-3.5 px-4">نقش دسترسی</th>
                   <th className="py-3.5 px-4">وضعیت</th>
-                  <th className="py-3.5 px-4">پروژه / دانلود</th>
+                  <th className="py-3.5 px-4">دعوت‌نامه / دریافت</th>
                   <th className="py-3.5 px-4">عملیات مدیریت</th>
                 </tr>
               </thead>
@@ -402,7 +402,7 @@ export const AdminPanelView: React.FC = () => {
                             >
                               <option value="user">کاربر عادی</option>
                               <option value="admin">ادمین سایت</option>
-                              <option value="super_admin">سوپر ادمین ۱۰۰٪</option>
+                              <option value="super_admin">مدیر ارشد</option>
                             </select>
                           ) : (
                             <span
@@ -415,7 +415,7 @@ export const AdminPanelView: React.FC = () => {
                               }`}
                             >
                               {u.role === 'super_admin'
-                                ? 'سوپر ادمین'
+                                ? 'مدیر ارشد'
                                 : u.role === 'admin'
                                 ? 'ادمین'
                                 : 'کاربر'}
@@ -436,7 +436,7 @@ export const AdminPanelView: React.FC = () => {
                           )}
                         </td>
                         <td className="py-3.5 px-4 font-bold text-burgundy-800">
-                          {u.projectsCount || 0} قالب / {u.downloadsCount || 0} دانلود
+                          {u.projectsCount || 0} دعوت‌نامه / {u.downloadsCount || 0} دریافت
                         </td>
                         <td className="py-3.5 px-4">
                           {canManageTarget && !isSelf ? (
@@ -515,7 +515,7 @@ export const AdminPanelView: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h3 className="font-extrabold text-base text-burgundy flex items-center gap-2">
               <FolderHeart className="w-5 h-5" />
-              <span>تمامی دعوت‌نامه‌های ساخته‌شده توسط کاربران</span>
+              <span>همه دعوت‌نامه‌های کاربران</span>
             </h3>
             <input
               type="text"
@@ -578,7 +578,7 @@ export const AdminPanelView: React.FC = () => {
           <div className="lg:col-span-5 bg-white rounded-3xl p-5 border border-sand-300 shadow-sm">
             <h3 className="font-extrabold text-base text-burgundy mb-4 flex items-center gap-2">
               <Plus className="w-5 h-5" />
-              <span>افزودن سوال آماده جدید برای کاربران</span>
+              <span>افزودن سوال آماده</span>
             </h3>
             <form onSubmit={handleCreatePreset} className="space-y-3.5">
               <div className="grid grid-cols-3 gap-2">
@@ -659,7 +659,7 @@ export const AdminPanelView: React.FC = () => {
                 type="submit"
                 className="w-full py-3 rounded-xl bg-burgundy text-sand-50 text-xs font-extrabold shadow"
               >
-                ذخیره در بانک سوالات آماده سایت
+                افزودن به سوال‌های آماده
               </button>
             </form>
           </div>
@@ -667,7 +667,7 @@ export const AdminPanelView: React.FC = () => {
           <div className="lg:col-span-7 bg-white rounded-3xl p-5 border border-sand-300 shadow-sm space-y-3">
             <h3 className="font-extrabold text-base text-burgundy flex items-center gap-2">
               <BookOpenCheck className="w-5 h-5" />
-              <span>لیست سوالات آماده فعال در استودیو ({presetsList.length})</span>
+              <span>سوال‌های آماده فعال ({presetsList.length})</span>
             </h3>
             <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
               {presetsList.map((p) => (

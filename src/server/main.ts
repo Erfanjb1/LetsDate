@@ -5,7 +5,7 @@ async function bootstrap() {
   const port = Number(process.env.PORT || 3000);
 
   app.listen(port, '0.0.0.0', () => {
-    console.log(`[Delnameh Studio] Server listening on http://0.0.0.0:${port}`);
+    console.log(`[LetsDate] Server listening on http://0.0.0.0:${port}`);
   });
 }
 

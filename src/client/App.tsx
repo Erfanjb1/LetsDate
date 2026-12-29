@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Heart } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthView } from './components/AuthView';
 import { Navbar, type ActiveTab } from './components/Navbar';
@@ -7,38 +8,101 @@ import { MyProjectsView } from './components/MyProjectsView';
 import { AdminPanelView } from './components/AdminPanelView';
 import { SuperAdminPanelView } from './components/SuperAdminPanelView';
 import { createDefaultInvitationConfig } from '../shared/presets/defaultPresets';
-import type { InvitationConfig, InvitationProjectDTO } from '../shared/types/domain';
+import type {
+  InvitationConfig,
+  InvitationProjectDTO,
+  UserDTO,
+} from '../shared/types/domain';
+
+const draftStorageKey = (userId: number) => `letsdate_draft_v1_${userId}`;
+
+function createFreshDraft(user: UserDTO | null): { title: string; config: InvitationConfig } {
+  const firstName = user?.name?.trim().split(/\s+/)[0] || '';
+  return {
+    title: 'دعوت‌نامه جدید من',
+    config: createDefaultInvitationConfig('fa', user?.gender || 'male', firstName, ''),
+  };
+}
 
 const AppShell: React.FC = () => {
   const { user, loading } = useAuth();
   const [activeTab, setActiveTab] = useState<ActiveTab>('studio');
   const [activeProjectId, setActiveProjectId] = useState<number | null>(null);
-  const [projectTitle, setProjectTitle] = useState('سورپرایز قرار عاشقانه ✨');
+  const [projectTitle, setProjectTitle] = useState('دعوت‌نامه جدید من');
   const [config, setConfig] = useState<InvitationConfig>(() =>
-    createDefaultInvitationConfig('fa', 'male', 'عرفان', 'نسیم')
+    createDefaultInvitationConfig('fa', 'male', '', '')
   );
+  const [hydratedUserId, setHydratedUserId] = useState<number | null>(null);
 
-  // Sync user's name and gender into a fresh draft when user logs in
+  // Restore the user's last unsaved draft (or start a fresh one) when they sign in.
   useEffect(() => {
-    if (user && activeProjectId === null) {
-      setConfig((prev) => ({
-        ...prev,
-        senderGender: user.gender || prev.senderGender,
-        senderName: user.name.split(' ')[0] || prev.senderName,
-      }));
+    if (!user) {
+      setHydratedUserId(null);
+      return;
     }
-  }, [user, activeProjectId]);
 
-  if (loading) {
+    let restored = false;
+    try {
+      const raw = localStorage.getItem(draftStorageKey(user.id));
+      if (raw) {
+        const draft = JSON.parse(raw) as {
+          activeProjectId?: unknown;
+          projectTitle?: unknown;
+          config?: Partial<InvitationConfig>;
+        };
+        if (
+          draft &&
+          draft.config &&
+          typeof draft.config === 'object' &&
+          typeof draft.config.themeId === 'string'
+        ) {
+          const fresh = createFreshDraft(user);
+          setActiveProjectId(
+            typeof draft.activeProjectId === 'number' ? draft.activeProjectId : null
+          );
+          setProjectTitle(
+            typeof draft.projectTitle === 'string' && draft.projectTitle.trim()
+              ? draft.projectTitle
+              : fresh.title
+          );
+          setConfig({ ...fresh.config, ...(draft.config as InvitationConfig) });
+          restored = true;
+        }
+      }
+    } catch {
+      restored = false;
+    }
+
+    if (!restored) {
+      const fresh = createFreshDraft(user);
+      setActiveProjectId(null);
+      setProjectTitle(fresh.title);
+      setConfig(fresh.config);
+    }
+    setHydratedUserId(user.id);
+  }, [user?.id]);
+
+  // Auto-save draft in this browser so a refresh never loses the user's work.
+  useEffect(() => {
+    if (!user || hydratedUserId !== user.id) return;
+    try {
+      localStorage.setItem(
+        draftStorageKey(user.id),
+        JSON.stringify({ activeProjectId, projectTitle, config })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [user, hydratedUserId, activeProjectId, projectTitle, config]);
+
+  if (loading || (user && hydratedUserId !== user.id)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-sand-50">
         <div className="text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-burgundy text-sand-50 flex items-center justify-center mx-auto animate-pulse text-xl">
-            ✨
+          <div className="w-12 h-12 rounded-2xl bg-burgundy text-sand-50 flex items-center justify-center mx-auto animate-pulse shadow-lg">
+            <Heart className="w-6 h-6 fill-sand-50" />
           </div>
-          <div className="text-sm font-extrabold text-burgundy">
-            در حال بازیابی نشست پایدار شما...
-          </div>
+          <div className="text-sm font-extrabold text-burgundy">در حال آماده‌سازی LetsDate...</div>
         </div>
       </div>
     );
@@ -49,16 +113,10 @@ const AppShell: React.FC = () => {
   }
 
   const handleResetToNewDraft = () => {
+    const fresh = createFreshDraft(user);
     setActiveProjectId(null);
-    setProjectTitle('دعوت‌نامه جدید من ✨');
-    setConfig(
-      createDefaultInvitationConfig(
-        'fa',
-        user.gender || 'male',
-        user.name.split(' ')[0] || 'عرفان',
-        'نسیم'
-      )
-    );
+    setProjectTitle(fresh.title);
+    setConfig(fresh.config);
     setActiveTab('studio');
   };
 

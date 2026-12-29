@@ -16,7 +16,7 @@ declare global {
   }
 }
 
-export const SESSION_COOKIE_NAME = 'delnameh_session';
+export const SESSION_COOKIE_NAME = 'letsdate_session';
 
 export function setPersistentSessionCookie(res: Response, token: string): void {
   res.cookie(SESSION_COOKIE_NAME, token, {

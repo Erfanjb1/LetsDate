@@ -2,16 +2,37 @@ import React, { useState } from 'react';
 import {
   Heart,
   Sparkles,
-  ShieldCheck,
-  Crown,
-  User as UserIcon,
   Mail,
   Lock,
-  CheckCircle2,
+  User as UserIcon,
+  Eye,
+  EyeOff,
   ArrowLeft,
+  ImagePlus,
+  Wand2,
+  MessageSquareHeart,
+  Check,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import type { Gender } from '../../shared/types/domain';
+
+const STEPS = [
+  {
+    icon: <ImagePlus className="w-4 h-4" />,
+    title: 'مشخصات و عکس‌ها',
+    text: 'نام خودت و طرف مقابل را وارد کن؛ عکس‌ها اختیاری‌اند.',
+  },
+  {
+    icon: <Wand2 className="w-4 h-4" />,
+    title: 'تم و دکمه «نه»',
+    text: 'ظاهر دعوت‌نامه را انتخاب کن و رفتار دکمه «نه» را تعیین کن.',
+  },
+  {
+    icon: <MessageSquareHeart className="w-4 h-4" />,
+    title: 'سؤال‌های بعد از «بله»',
+    text: 'مکان، زمان و هر چیزی که دوست داری بپرسی را اضافه کن.',
+  },
+];
 
 export const AuthView: React.FC = () => {
   const { login, register, settings } = useAuth();
@@ -20,6 +41,7 @@ export const AuthView: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [gender, setGender] = useState<Gender>('male');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,37 +51,29 @@ export const AuthView: React.FC = () => {
     setSubmitting(true);
     try {
       if (mode === 'login') {
-        await login(email, password);
+        await login(email.trim(), password);
       } else {
-        await register({ name, email, password, gender });
+        await register({ name: name.trim(), email: email.trim(), password, gender });
       }
     } catch (err: any) {
-      setError(err?.message || 'خطایی رخ داد');
+      setError(err?.message || 'خطایی رخ داد. دوباره تلاش کن.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const quickLogin = async (demoEmail: string, demoPass: string) => {
+  const switchMode = (next: 'login' | 'register') => {
+    setMode(next);
     setError(null);
-    setSubmitting(true);
-    try {
-      await login(demoEmail, demoPass);
-    } catch (err: any) {
-      setError(err?.message || 'خطا در ورود سریع');
-    } finally {
-      setSubmitting(false);
-    }
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-sand-50">
-      {/* Right Visual Brand Showcase (RTL First Column) */}
-      <div
-        className="lg:w-5/12 xl:w-1/2 p-8 lg:p-14 flex flex-col justify-between text-sand-100 relative overflow-hidden"
+    <div className="min-h-screen bg-sand-50 text-burgundy-900 lg:grid lg:grid-cols-12">
+      {/* Brand showcase (desktop) */}
+      <aside
+        className="hidden lg:flex lg:col-span-5 xl:col-span-5 relative overflow-hidden flex-col justify-between p-10 xl:p-14 text-sand-50"
         style={{
-          background:
-            'radial-gradient(circle at 15% 15%, #7C1310 0%, #590907 52%, #360504 100%)',
+          background: 'radial-gradient(circle at 15% 15%, #7C1310 0%, #590907 52%, #360504 100%)',
         }}
       >
         <div
@@ -67,116 +81,121 @@ export const AuthView: React.FC = () => {
           style={{ background: '#E8D2B5' }}
         />
         <div
-          className="absolute -bottom-24 -right-24 w-96 h-96 rounded-full opacity-20 blur-3xl pointer-events-none"
+          className="absolute -bottom-24 -right-24 w-96 h-96 rounded-full opacity-15 blur-3xl pointer-events-none"
           style={{ background: '#A5A79B' }}
         />
 
         <div className="relative z-10">
-          <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-sand/15 border border-sand/30 text-sand-100 text-sm font-semibold mb-8">
-            <Sparkles className="w-4 h-4 text-sand" />
-            <span>استودیو طراحی دعوت‌نامه‌های تعاملی دِل‌نامه</span>
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-sand text-burgundy flex items-center justify-center shadow-lg">
+              <Heart className="w-5 h-5 fill-burgundy" />
+            </div>
+            <div>
+              <div className="text-xl font-black tracking-tight">LetsDate</div>
+              <div className="text-[11px] text-sand-200/80">دعوت‌نامه‌های عاشقانه تعاملی</div>
+            </div>
           </div>
 
-          <h1 className="text-3xl lg:text-5xl font-black leading-tight text-sand-50 mb-5">
-            ساخت دعوت‌نامه عاشقانه و خلاقانه در چند دقیقه ✨
+          <h1 className="mt-12 text-3xl xl:text-4xl font-black leading-[1.35] text-sand-50">
+            یه راه قشنگ برای گفتن
+            <span className="text-sand"> «دوستت دارم»</span>
           </h1>
-          <p className="text-sand-200/90 text-base lg:text-lg leading-relaxed max-w-xl">
-            نام و عکس انتخابی خودتان و طرف مقابل را وارد کنید، از بین{' '}
-            <strong className="text-sand font-bold">۱۱ تم چشم‌نواز</strong> و{' '}
-            <strong className="text-sand font-bold">۴ حالت فرار و شعبده دکمه «نه»</strong> انتخاب
-            کنید، سوالات قرار بعد از «بله» را بچینید و خروجی را به صورت یک{' '}
-            <strong className="text-sand font-bold">فایل HTML مستقل و تک‌فایلی</strong> تحویل
-            بگیرید!
+          <p className="mt-4 text-sm xl:text-base text-sand-200/90 leading-relaxed max-w-md">
+            در چند دقیقه یک دعوت‌نامه خاص و تعاملی بساز؛ طرف مقابلت با یک کلیک جواب می‌دهد و
+            بقیه‌ی ماجرا با یه لبخند شروع می‌شود.
           </p>
-        </div>
 
-        <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-3.5 my-8">
-          <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-sm border border-sand/20">
-            <div className="text-sand font-bold text-sm mb-1 flex items-center gap-2">
-              <Heart className="w-4 h-4 fill-sand text-sand" />
-              <span>تم اصلی نسیم + ۱۰ تم جدید</span>
+          <div className="mt-8 rounded-3xl bg-white/10 border border-sand/20 p-5 backdrop-blur-sm max-w-md">
+            <div className="flex items-center gap-2 text-[11px] text-sand-200/80 mb-2">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>یک سؤال خیلی خاص</span>
             </div>
-            <p className="text-xs text-sand-100/80 leading-relaxed">
-              هر خروجی دقیقاً فقط با نام، عکس و گزینه‌های شخصی خود شما ساخته می‌شود.
-            </p>
-          </div>
-          <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-sm border border-sand/20">
-            <div className="text-sand font-bold text-sm mb-1 flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-sand" />
-              <span>نشست پایدار و معماری SOLID</span>
+            <div className="font-black text-lg text-sand-50 leading-snug">
+              افتخار یک قرار عاشقانه رو به من می‌دی؟
             </div>
-            <p className="text-xs text-sand-100/80 leading-relaxed">
-              مجهز به پایگاه‌داده SQLite بهینه و پنل مدیریت مقیاس‌پذیر برای بیش از ۱۰۰۰ کاربر.
-            </p>
+            <div className="flex items-center gap-2 mt-4">
+              <span className="px-5 py-2 rounded-full bg-sand text-burgundy text-xs font-black shadow">
+                بله 💖
+              </span>
+              <span className="px-4 py-2 rounded-full bg-white/10 text-sand-100/80 text-xs font-semibold">
+                نه 🙈
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-8 space-y-4 max-w-md">
+            {STEPS.map((item, index) => (
+              <div key={item.title} className="flex items-start gap-3.5">
+                <div className="mt-0.5 w-8 h-8 rounded-xl bg-white/10 border border-sand/20 flex items-center justify-center text-sand shrink-0">
+                  {item.icon}
+                </div>
+                <div>
+                  <div className="text-sm font-bold text-sand-50">
+                    {index + 1}. {item.title}
+                  </div>
+                  <div className="text-xs text-sand-200/80 leading-relaxed mt-0.5">{item.text}</div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* Brand Palette Strip */}
-        <div className="relative z-10 flex items-center justify-between text-xs text-sand-200/75 pt-4 border-t border-sand/15">
-          <span>معماری لایه‌بندی‌شده SOLID + SQLite WAL</span>
-          <div className="flex items-center gap-2" dir="ltr">
-            <span
-              className="w-4 h-4 rounded-full border border-white/40"
-              style={{ background: '#590907' }}
-              title="#590907"
-            />
-            <span
-              className="w-4 h-4 rounded-full border border-white/40"
-              style={{ background: '#E8D2B5' }}
-              title="#E8D2B5"
-            />
-            <span
-              className="w-4 h-4 rounded-full border border-white/40"
-              style={{ background: '#A5A79B' }}
-              title="#A5A79B"
-            />
-          </div>
+        <div className="relative z-10 flex items-center justify-between text-xs text-sand-200/70 pt-6 mt-8 border-t border-sand/15">
+          <span>LetsDate © {new Date().getFullYear()}</span>
+          <span className="flex items-center gap-1.5">
+            ساخته‌شده برای لحظه‌های خاص
+            <Heart className="w-3.5 h-3.5 fill-sand/70 text-sand/70" />
+          </span>
         </div>
-      </div>
+      </aside>
 
-      {/* Left Form Column */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-10 lg:p-14 bg-sand-50">
+      {/* Auth form */}
+      <main className="lg:col-span-7 xl:col-span-7 flex items-center justify-center p-5 sm:p-8 lg:p-12">
         <div className="w-full max-w-md">
-          {/* Mode Switcher */}
-          <div className="flex p-1.5 rounded-2xl bg-sand-200/70 border border-sage/30 mb-7">
+          {/* Mobile logo */}
+          <div className="lg:hidden flex items-center gap-3 mb-7">
+            <div className="w-11 h-11 rounded-2xl bg-burgundy text-sand-50 flex items-center justify-center shadow-md">
+              <Heart className="w-5 h-5 fill-sand-50" />
+            </div>
+            <div>
+              <div className="text-xl font-black text-burgundy">LetsDate</div>
+              <div className="text-[11px] text-sage-600">دعوت‌نامه‌های عاشقانه تعاملی</div>
+            </div>
+          </div>
+
+          <div className="flex p-1.5 rounded-2xl bg-sand-200/70 border border-sage/30 mb-5">
             <button
               type="button"
-              onClick={() => {
-                setMode('register');
-                setError(null);
-              }}
+              onClick={() => switchMode('register')}
               className={`flex-1 py-2.5 rounded-xl text-sm font-bold transition-all ${
                 mode === 'register'
                   ? 'bg-burgundy text-sand-50 shadow-md'
                   : 'text-burgundy-800 hover:bg-sand/50'
               }`}
             >
-              ثبت‌نام حساب جدید
+              ثبت‌نام
             </button>
             <button
               type="button"
-              onClick={() => {
-                setMode('login');
-                setError(null);
-              }}
+              onClick={() => switchMode('login')}
               className={`flex-1 py-2.5 rounded-xl text-sm font-bold transition-all ${
                 mode === 'login'
                   ? 'bg-burgundy text-sand-50 shadow-md'
                   : 'text-burgundy-800 hover:bg-sand/50'
               }`}
             >
-              ورود به حساب
+              ورود
             </button>
           </div>
 
-          <div className="bg-white rounded-3xl p-7 sm:p-8 shadow-xl border border-sand-300/80">
+          <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-sand-300">
             <h2 className="text-2xl font-extrabold text-burgundy mb-1.5">
-              {mode === 'register' ? 'خوش آمدید! ثبت‌نام سریع' : 'ورود به حساب کاربری'}
+              {mode === 'register' ? 'به LetsDate خوش آمدی 💖' : 'خوش برگشتی 👋'}
             </h2>
-            <p className="text-sm text-sage-600 mb-6">
+            <p className="text-sm text-sage-600 mb-6 leading-relaxed">
               {mode === 'register'
-                ? 'با وارد کردن نام، ایمیل و رمز عبور وارد استودیو شوید و همیشه در حسابتان بمانید.'
-                : 'ایمیل و رمز عبور خود را وارد کنید؛ نشست شما به صورت پایدار حفظ می‌شود.'}
+                ? 'چند ثانیه وقت می‌گیرد؛ بعد از ثبت‌نام مستقیم می‌روی سراغ ساخت اولین دعوت‌نامه‌ات.'
+                : 'ایمیل و رمز عبورت را وارد کن تا به دعوت‌نامه‌هایت برگردی.'}
             </p>
 
             {error && (
@@ -186,9 +205,8 @@ export const AuthView: React.FC = () => {
             )}
 
             {mode === 'register' && !settings.allowRegistration ? (
-              <div className="p-4 rounded-2xl bg-sand-100 border border-sage/40 text-sm text-burgundy-800">
-                ثبت‌نام کاربران جدید موقتاً توسط سوپر ادمین غیرفعال شده است. می‌توانید از بخش ورود
-                وارد شوید.
+              <div className="p-4 rounded-2xl bg-sand-100 border border-sage/40 text-sm text-burgundy-800 leading-relaxed">
+                ثبت‌نام جدید فعلاً غیرفعال است. اگر حساب داری از تب «ورود» وارد شو.
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
@@ -196,31 +214,32 @@ export const AuthView: React.FC = () => {
                   <>
                     <div>
                       <label className="block text-xs font-bold text-burgundy-800 mb-1.5">
-                        نام و نام خانوادگی شما
+                        نام و نام خانوادگی
                       </label>
                       <div className="relative">
                         <UserIcon className="w-4 h-4 text-sage-600 absolute right-3.5 top-3.5" />
                         <input
                           type="text"
                           required
+                          autoComplete="name"
                           value={name}
                           onChange={(e) => setName(e.target.value)}
-                          placeholder="مثلاً: عرفان رضایی"
-                          className="w-full pr-10 pl-4 py-3 rounded-xl bg-sand-50 border border-sage/40 focus:border-burgundy focus:bg-white outline-none text-sm transition"
+                          placeholder="مثلاً: سارا محمدی"
+                          className="w-full pr-10 pl-4 py-3 rounded-xl bg-sand-50 border border-sage/40 focus:border-burgundy focus:ring-2 focus:ring-burgundy/10 focus:bg-white outline-none text-sm transition"
                         />
                       </div>
                     </div>
 
                     <div>
                       <label className="block text-xs font-bold text-burgundy-800 mb-1.5">
-                        جنسیت شما (قابل تغییر در استودیو)
+                        جنسیت
                       </label>
                       <div className="grid grid-cols-3 gap-2">
                         {(
                           [
-                            { id: 'male', label: 'آقا 🙋‍♂️' },
-                            { id: 'female', label: 'خانم 🙋‍♀️' },
-                            { id: 'other', label: 'سایر ✨' },
+                            { id: 'male', label: 'آقا' },
+                            { id: 'female', label: 'خانم' },
+                            { id: 'other', label: 'سایر' },
                           ] as const
                         ).map((g) => (
                           <button
@@ -237,50 +256,59 @@ export const AuthView: React.FC = () => {
                           </button>
                         ))}
                       </div>
+                      <p className="text-[11px] text-sage-600 mt-1.5">
+                        برای اینکه متن دعوت‌نامه مناسب‌تر نوشته شود؛ بعداً هم می‌توانی تغییرش دهی.
+                      </p>
                     </div>
                   </>
                 )}
 
                 <div>
                   <label className="block text-xs font-bold text-burgundy-800 mb-1.5">
-                    آدرس ایمیل
+                    ایمیل
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-sage-600 absolute right-3.5 top-3.5" />
                     <input
                       type="email"
                       required
+                      autoComplete="email"
                       dir="ltr"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@example.com"
-                      className="w-full pr-10 pl-4 py-3 rounded-xl bg-sand-50 border border-sage/40 focus:border-burgundy focus:bg-white outline-none text-sm text-left transition"
+                      className="w-full pr-10 pl-4 py-3 rounded-xl bg-sand-50 border border-sage/40 focus:border-burgundy focus:ring-2 focus:ring-burgundy/10 focus:bg-white outline-none text-sm text-left transition"
                     />
                   </div>
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-burgundy-800 mb-1.5">
-                    رمز عبور (حداقل ۶ کاراکتر)
+                    رمز عبور
                   </label>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-sage-600 absolute right-3.5 top-3.5" />
                     <input
-                      type="password"
+                      type={showPassword ? 'text' : 'password'}
                       required
                       minLength={6}
+                      autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                       dir="ltr"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full pr-10 pl-4 py-3 rounded-xl bg-sand-50 border border-sage/40 focus:border-burgundy focus:bg-white outline-none text-sm text-left transition"
+                      placeholder="حداقل ۶ کاراکتر"
+                      className="w-full pr-10 pl-11 py-3 rounded-xl bg-sand-50 border border-sage/40 focus:border-burgundy focus:ring-2 focus:ring-burgundy/10 focus:bg-white outline-none text-sm text-left transition"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'پنهان کردن رمز عبور' : 'نمایش رمز عبور'}
+                      title={showPassword ? 'پنهان کردن رمز عبور' : 'نمایش رمز عبور'}
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-sage-600 hover:bg-sand-100 hover:text-burgundy transition"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
                   </div>
-                </div>
-
-                <div className="flex items-center gap-2 text-xs text-sage-600 pt-1">
-                  <CheckCircle2 className="w-4 h-4 text-burgundy shrink-0" />
-                  <span>حفظ خودکار نشست فعال است (تا زمان خروج دستی داخل حساب می‌مانید)</span>
                 </div>
 
                 <button
@@ -290,10 +318,10 @@ export const AuthView: React.FC = () => {
                 >
                   <span>
                     {submitting
-                      ? 'در حال بررسی...'
+                      ? 'لطفاً صبر کن...'
                       : mode === 'register'
-                      ? 'ثبت‌نام و ورود به استودیو'
-                      : 'ورود به حساب کاربری'}
+                      ? 'ساخت حساب و شروع'
+                      : 'ورود به LetsDate'}
                   </span>
                   <ArrowLeft className="w-4 h-4" />
                 </button>
@@ -301,44 +329,12 @@ export const AuthView: React.FC = () => {
             )}
           </div>
 
-          {/* Demo Accounts Quick Switcher for Instant Testing */}
-          <div className="mt-6 p-4 rounded-2xl bg-sand-200/65 border border-sage/35">
-            <div className="text-xs font-extrabold text-burgundy mb-2.5 flex items-center justify-between">
-              <span>ورود سریع تست نقش‌ها (با یک کلیک):</span>
-              <span className="text-[11px] font-medium text-sage-700">SQLite Pre-seeded</span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => quickLogin('superadmin@delnameh.ir', 'SuperAdmin@123')}
-                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-burgundy text-sand-50 hover:bg-burgundy-800 text-xs font-bold transition shadow-sm"
-              >
-                <Crown className="w-3.5 h-3.5 text-sand" />
-                <span>سوپر ادمین ۱۰۰٪</span>
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => quickLogin('admin@delnameh.ir', 'Admin@123')}
-                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-white text-burgundy border border-burgundy/25 hover:bg-sand-100 text-xs font-bold transition"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-burgundy" />
-                <span>ادمین سایت</span>
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => quickLogin('erfan@delnameh.ir', 'User@123')}
-                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-white text-burgundy-900 border border-sage/40 hover:bg-sand-100 text-xs font-bold transition"
-              >
-                <Heart className="w-3.5 h-3.5 text-burgundy" />
-                <span>کاربر نمونه</span>
-              </button>
-            </div>
+          <div className="mt-5 flex items-center justify-center gap-2 text-[11px] text-sage-600">
+            <Check className="w-3.5 h-3.5 text-burgundy" />
+            <span>اطلاعات حسابت فقط برای ورود و مدیریت دعوت‌نامه‌ها استفاده می‌شود.</span>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 };

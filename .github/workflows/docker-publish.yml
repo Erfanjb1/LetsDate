@@ -35,7 +35,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/erfanjb1/delnameh-invitation-studio
+          images: ghcr.io/erfanjb1/letsdate
           tags: |
             type=ref,event=branch
             type=ref,event=tag
@@ -60,4 +60,4 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh api --method PATCH "/user/packages/container/delnameh-invitation-studio" -f visibility=public || true
+          gh api --method PATCH "/user/packages/container/letsdate" -f visibility=public || true

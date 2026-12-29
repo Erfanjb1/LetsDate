@@ -113,7 +113,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
     try {
       const base64 = await compressImageFileToBase64(file, 640);
       updateField(target, base64);
-      showNotice('ok', 'تصویر با کیفیت بهینه آماده و در قالب جاسازی شد ✨');
+      showNotice('ok', 'عکس انتخاب و آماده شد.');
     } catch (err: any) {
       showNotice('err', err?.message || 'خطا در پردازش عکس');
     }
@@ -198,7 +198,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
         config,
       });
       onProjectSaved(res.project);
-      showNotice('ok', 'پروژه با موفقیت در پایگاه داده حساب شما ذخیره شد 💾');
+      showNotice('ok', 'دعوت‌نامه در حساب شما ذخیره شد.');
     } catch (err: any) {
       showNotice('err', err?.message || 'خطا در ذخیره پروژه');
     } finally {
@@ -209,7 +209,6 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
   const handleDownloadStandaloneHtml = async () => {
     setExporting(true);
     try {
-      // Save or increment download count via backend SOLID exporter
       const saved = await apiClient.saveProject({
         id: activeProjectId || undefined,
         title: projectTitle || `دعوت‌نامه برای ${config.partnerName}`,
@@ -222,10 +221,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
         config,
       });
       triggerHtmlDownload(exported.filename, exported.html);
-      showNotice(
-        'ok',
-        `فایل مستقل ${exported.filename} با موفقیت ساخته و دانلود شد! 🎉`
-      );
+      showNotice('ok', 'فایل دعوت‌نامه آماده شد و دانلود شد.');
     } catch (err: any) {
       showNotice('err', err?.message || 'خطا در تولید فایل HTML');
     } finally {
@@ -234,12 +230,12 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
   };
 
   const stepTabs: Array<{ id: BuilderStep; label: string; icon: React.ReactNode }> = [
-    { id: 1, label: '۱. جنسیت، نام و عکس', icon: <User className="w-4 h-4" /> },
-    { id: 2, label: `۲. انتخاب تم (${themes.length})`, icon: <Palette className="w-4 h-4" /> },
-    { id: 3, label: '۳. حرکت دکمه «نه»', icon: <Wand2 className="w-4 h-4" /> },
+    { id: 1, label: '۱. مشخصات', icon: <User className="w-4 h-4" /> },
+    { id: 2, label: '۲. تم', icon: <Palette className="w-4 h-4" /> },
+    { id: 3, label: '۳. دکمه «نه»', icon: <Wand2 className="w-4 h-4" /> },
     {
       id: 4,
-      label: `۴. سوالات قرار (${config.questions.length})`,
+      label: `۴. سوال‌ها (${config.questions.length})`,
       icon: <MessageSquareHeart className="w-4 h-4" />,
     },
   ];
@@ -254,20 +250,23 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
         <div className="flex-1 flex flex-col sm:flex-row sm:items-center gap-3">
           <div className="flex-1 max-w-sm">
             <label className="block text-[11px] font-bold text-sage-600 mb-1">
-              عنوان پروژه در داشبورد شما
+              نام دعوت‌نامه (فقط در حساب شما نمایش داده می‌شود)
             </label>
             <input
               type="text"
               value={projectTitle}
               onChange={(e) => onChangeTitle(e.target.value)}
-              placeholder={`مثلاً: سورپرایز قرار برای ${config.partnerName || 'نسیم'}`}
+              placeholder={`مثلاً: دعوت‌نامه برای ${config.partnerName || 'سارا'}`}
               className="w-full px-3.5 py-2 rounded-xl bg-sand-50 border border-sage/40 focus:border-burgundy focus:bg-white text-sm font-bold text-burgundy-900 outline-none"
             />
+            <p className="text-[10px] text-sage-600 mt-1.5">
+              پیش‌نویس به‌صورت خودکار در مرورگر ذخیره می‌شود.
+            </p>
           </div>
           {activeProjectId && (
             <span className="inline-flex self-start sm:self-end items-center gap-1 px-3 py-2 rounded-xl bg-sand-100 text-burgundy text-xs font-bold border border-sand-300">
               <Check className="w-3.5 h-3.5" />
-              <span>در حال ویرایش پروژه #{activeProjectId}</span>
+              <span>در حال ویرایش دعوت‌نامه</span>
             </span>
           )}
         </div>
@@ -290,9 +289,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
             className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-burgundy hover:bg-burgundy-600 text-sand-50 font-extrabold text-xs sm:text-sm shadow-lg shadow-burgundy/20 transition disabled:opacity-60"
           >
             <Download className="w-4 h-4" />
-            <span>
-              {exporting ? 'در حال ساخت فایل...' : 'تحویل خروجی فایل HTML اختصاصی'}
-            </span>
+            <span>{exporting ? 'در حال آماده‌سازی...' : 'دریافت فایل HTML'}</span>
           </button>
         </div>
       </div>
@@ -337,11 +334,11 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
             {step === 1 && (
               <div className="space-y-6">
                 <div>
-                  <h2 className="text-lg font-black text-burgundy mb-1">
-                    مشخصات شما، طرف مقابل و تصاویر (انتخابی)
-                  </h2>
-                  <p className="text-xs text-sage-600">
-                    ابتدا جنسیت خودتان و نام‌ها را وارد کنید. آپلود عکس کاملاً دلخواه است!
+                  <div className="text-[11px] font-bold text-burgundy/70 mb-1">مرحله ۱ از ۴</div>
+                  <h2 className="text-lg font-black text-burgundy mb-1">مشخصات و عکس‌ها</h2>
+                  <p className="text-xs text-sage-600 leading-relaxed">
+                    نام‌ها را وارد کن و اگر دوست داشتی عکس اضافه کن؛ همه‌چیز را همین‌جا در
+                    پیش‌نمایش می‌بینی.
                   </p>
                 </div>
 
@@ -349,7 +346,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-sand-50 border border-sand-200">
                   <div>
                     <label className="block text-xs font-extrabold text-burgundy mb-2">
-                      ۱. جنسیت شما چیست؟
+                      جنسیت شما
                     </label>
                     <div className="grid grid-cols-3 gap-2">
                       {(
@@ -377,7 +374,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
 
                   <div>
                     <label className="block text-xs font-extrabold text-burgundy mb-2">
-                      زبان فایل خروجی HTML
+                      زبان دعوت‌نامه
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       <button
@@ -389,7 +386,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                             : 'bg-white text-burgundy-900 border-sage/40 hover:bg-sand-100'
                         }`}
                       >
-                        فارسی (راست‌چین)
+                        فارسی
                       </button>
                       <button
                         type="button"
@@ -400,7 +397,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                             : 'bg-white text-burgundy-900 border-sage/40 hover:bg-sand-100'
                         }`}
                       >
-                        English (چپ‌چین)
+English
                       </button>
                     </div>
                   </div>
@@ -410,25 +407,25 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-extrabold text-burgundy mb-1.5">
-                      ۲. نام شما (دعوت‌کننده)
+                      نام شما (دعوت‌کننده)
                     </label>
                     <input
                       type="text"
                       value={config.senderName}
                       onChange={(e) => updateField('senderName', e.target.value)}
-                      placeholder={config.language === 'fa' ? 'مثلاً: عرفان' : 'e.g. Erfan'}
+                      placeholder={config.language === 'fa' ? 'مثلاً: امین' : 'e.g. Amin'}
                       className="w-full px-4 py-3 rounded-xl bg-sand-50 border border-sage/40 focus:border-burgundy focus:bg-white text-sm font-bold outline-none"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-extrabold text-burgundy mb-1.5">
-                      ۳. نام طرف مقابل (مخاطب خاص)
+                      نام طرف مقابل
                     </label>
                     <input
                       type="text"
                       value={config.partnerName}
                       onChange={(e) => updateField('partnerName', e.target.value)}
-                      placeholder={config.language === 'fa' ? 'مثلاً: نسیم' : 'e.g. Nasim'}
+                      placeholder={config.language === 'fa' ? 'مثلاً: سارا' : 'e.g. Sara'}
                       className="w-full px-4 py-3 rounded-xl bg-sand-50 border border-sage/40 focus:border-burgundy focus:bg-white text-sm font-bold outline-none"
                     />
                   </div>
@@ -438,11 +435,9 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                 <div className="p-4 sm:p-5 rounded-2xl bg-sand-50 border border-sand-300">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <div>
-                      <h3 className="text-sm font-extrabold text-burgundy">
-                        ۴. آپلود عکس‌ها (کاملاً اختیاری و انتخابی)
-                      </h3>
+                      <h3 className="text-sm font-extrabold text-burgundy">عکس‌ها (اختیاری)</h3>
                       <p className="text-xs text-sage-600">
-                        می‌توانید عکس هر دو نفر، فقط یک نفر، یا هیچ‌کدام را قرار ندهید!
+                        می‌توانی عکس هر دو نفر، فقط یکی، یا هیچ‌کدام را نگذاری.
                       </p>
                     </div>
                     {!config.senderPhotoBase64 && !config.partnerPhotoBase64 && (
@@ -456,8 +451,8 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                         }
                         className="px-3 py-1.5 rounded-xl bg-white border border-sage/40 text-xs font-bold text-burgundy"
                       >
-                        <option value="monogram">حالت بدون عکس: آواتار حرف اول اسم</option>
-                        <option value="minimal-heart">حالت بدون عکس: فقط قلب تپنده مینیمال</option>
+                        <option value="monogram">بدون عکس: حرف اول اسم</option>
+                        <option value="minimal-heart">بدون عکس: قلب مینیمال</option>
                       </select>
                     )}
                   </div>
@@ -481,7 +476,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                           عکس شما ({config.senderName || 'اختیاری'})
                         </div>
                         <div className="text-[11px] text-sage-600 mb-2">
-                          جاسازی آفلاین در HTML
+                          در فایل خروجی نمایش داده می‌شود
                         </div>
                         <div className="flex items-center gap-2">
                           <input
@@ -532,7 +527,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                           عکس طرف مقابل ({config.partnerName || 'اختیاری'})
                         </div>
                         <div className="text-[11px] text-sage-600 mb-2">
-                          جاسازی آفلاین در HTML
+                          در فایل خروجی نمایش داده می‌شود
                         </div>
                         <div className="flex items-center gap-2">
                           <input
@@ -574,7 +569,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                     onClick={() => setCopyAccordionOpen(!copyAccordionOpen)}
                     className="w-full px-4 py-3.5 bg-sand-100/70 flex items-center justify-between text-xs font-extrabold text-burgundy"
                   >
-                    <span>ویرایش متن دعوت‌نامه، تگ‌ها و پیام تبریک (اختیاری - پیش‌فرض آماده است)</span>
+                    <span>شخصی‌سازی متن‌ها (اختیاری) — متن‌های پیش‌فرض آماده‌اند</span>
                     {copyAccordionOpen ? (
                       <ChevronUp className="w-4 h-4" />
                     ) : (
@@ -643,7 +638,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                     onClick={() => setStep(2)}
                     className="px-6 py-3 rounded-xl bg-burgundy text-sand-50 text-sm font-bold shadow"
                   >
-                    مرحله بعد: انتخاب تم خروجی ←
+                    مرحله بعد: انتخاب تم
                   </button>
                 </div>
               </div>
@@ -653,12 +648,10 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
             {step === 2 && (
               <div className="space-y-5">
                 <div>
-                  <h2 className="text-lg font-black text-burgundy mb-1">
-                    انتخاب تم ظاهری خروجی ({themes.length} تم اختصاصی)
-                  </h2>
-                  <p className="text-xs text-sage-600">
-                    تم اول همان تم کلاسیک اصلی شما (نسیم) است + ۱۰ تم کاملاً متفاوت جدید. فقط تم
-                    انتخابی شما وارد فایل HTML خروجی می‌شود!
+                  <div className="text-[11px] font-bold text-burgundy/70 mb-1">مرحله ۲ از ۴</div>
+                  <h2 className="text-lg font-black text-burgundy mb-1">تم ظاهری</h2>
+                  <p className="text-xs text-sage-600 leading-relaxed">
+                    ظاهر دعوت‌نامه‌ات را انتخاب کن؛ تغییرات فوراً در پیش‌نمایش اعمال می‌شود.
                   </p>
                 </div>
 
@@ -708,7 +701,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                             ))}
                           </div>
                           <span className="text-[11px] font-bold text-burgundy">
-                            {t.isDark ? 'تم تیره شاعرانه' : 'تم روشن لطیف'}
+                            {t.isDark ? 'تیره' : 'روشن'}
                           </span>
                         </div>
                       </button>
@@ -722,14 +715,14 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                     onClick={() => setStep(1)}
                     className="px-5 py-2.5 rounded-xl bg-sand-200 text-burgundy text-xs font-bold"
                   >
-                    → مرحله قبل
+                    مرحله قبل
                   </button>
                   <button
                     type="button"
                     onClick={() => setStep(3)}
                     className="px-6 py-3 rounded-xl bg-burgundy text-sand-50 text-sm font-bold shadow"
                   >
-                    مرحله بعد: رفتار دکمه «نه» ←
+                    مرحله بعد: دکمه «نه»
                   </button>
                 </div>
               </div>
@@ -739,11 +732,10 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
             {step === 3 && (
               <div className="space-y-5">
                 <div>
-                  <h2 className="text-lg font-black text-burgundy mb-1">
-                    مکانیک تعاملی و خلاقانه دکمه «نه»
-                  </h2>
-                  <p className="text-xs text-sage-600">
-                    هر حالت را انتخاب کنید و همین لحظه در پیش‌نمایش سمت چپ با موس امتحانش کنید!
+                  <div className="text-[11px] font-bold text-burgundy/70 mb-1">مرحله ۳ از ۴</div>
+                  <h2 className="text-lg font-black text-burgundy mb-1">دکمه «نه»</h2>
+                  <p className="text-xs text-sage-600 leading-relaxed">
+                    یک رفتار برای دکمه «نه» انتخاب کن و همان لحظه در پیش‌نمایش امتحانش کن.
                   </p>
                 </div>
 
@@ -791,14 +783,14 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                     onClick={() => setStep(2)}
                     className="px-5 py-2.5 rounded-xl bg-sand-200 text-burgundy text-xs font-bold"
                   >
-                    → مرحله قبل
+                    مرحله قبل
                   </button>
                   <button
                     type="button"
                     onClick={() => setStep(4)}
                     className="px-6 py-3 rounded-xl bg-burgundy text-sand-50 text-sm font-bold shadow"
                   >
-                    مرحله بعد: سوالات بعد از «بله» ←
+                    مرحله بعد: سوال‌ها
                   </button>
                 </div>
               </div>
@@ -809,12 +801,13 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
               <div className="space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
+                    <div className="text-[11px] font-bold text-burgundy/70 mb-1">مرحله ۴ از ۴</div>
                     <h2 className="text-lg font-black text-burgundy mb-1">
-                      صفحات بعد از کلیک روی «بله» ({config.questions.length} سوال فعال)
+                      سوال‌های بعد از «بله»
                     </h2>
-                    <p className="text-xs text-sage-600">
-                      مکان قرار، زمان، خوراکی یا ۴ تا ۵ سوال دلخواه بپرسید! در پایان همه انتخاب‌ها
-                      روی بلیت رسمی قرار ثبت می‌شوند.
+                    <p className="text-xs text-sage-600 leading-relaxed">
+                      اگر دوست داری چند سوال برای قرارتان اضافه کن (مکان، زمان، خوراکی و...).
+                      پاسخ‌ها در پایان روی بلیت قرار ثبت می‌شوند.
                     </p>
                   </div>
                 </div>
@@ -827,7 +820,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-burgundy text-sand-50 text-xs font-extrabold shadow-sm hover:bg-burgundy-600 transition"
                   >
                     <BookOpenCheck className="w-4 h-4" />
-                    <span>+ انتخاب از سوالات آماده (مکان قرار و...)</span>
+                    <span>انتخاب از سوال‌های آماده</span>
                   </button>
 
                   <button
@@ -836,7 +829,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                     className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white text-burgundy border border-burgundy/25 text-xs font-bold hover:bg-sand-50 transition"
                   >
                     <Plus className="w-4 h-4" />
-                    <span>سوال چهارگزینه‌ای دلخواه</span>
+                    <span>سوال چهارگزینه‌ای</span>
                   </button>
 
                   <button
@@ -845,7 +838,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                     className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white text-burgundy-900 border border-sage/40 text-xs font-bold hover:bg-sand-50 transition"
                   >
                     <Plus className="w-4 h-4" />
-                    <span>سوال با پاسخ متنی آزاد</span>
+                    <span>سوال متنی</span>
                   </button>
                 </div>
 
@@ -854,12 +847,11 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                   <div className="p-8 text-center rounded-2xl bg-sand-50 border border-dashed border-sage/50">
                     <Sparkles className="w-8 h-8 text-burgundy mx-auto mb-2 opacity-75" />
                     <div className="text-sm font-bold text-burgundy mb-1">
-                      هنوز سوالی برای بعد از دکمه «بله» اضافه نشده است
+                      هنوز سوالی اضافه نکرده‌ای
                     </div>
-                    <p className="text-xs text-sage-600">
-                      اگر بدون سوال بماند، بلافاصله بعد از کلیک روی «بله» صفحه جشن و بلیت قرار باز
-                      می‌شود. برای افزودن انتخاب مکان قرار یا سوالات بیشتر از دکمه‌های بالا استفاده
-                      کنید.
+                    <p className="text-xs text-sage-600 leading-relaxed">
+                      بدون سوال هم دعوت‌نامه کار می‌کند؛ بعد از «بله» مستقیم صفحه جشن و بلیت قرار
+                      باز می‌شود. برای اضافه کردن سوال از دکمه‌های بالا استفاده کن.
                     </p>
                   </div>
                 ) : (
@@ -871,7 +863,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-burgundy text-sand-50 text-[11px] font-bold">
-                            صفحه سوال {qIdx + 1} پس از «بله»
+                            سوال {qIdx + 1}
                           </span>
                           <div className="flex items-center gap-1">
                             <button
@@ -1037,7 +1029,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                     onClick={() => setStep(3)}
                     className="px-5 py-2.5 rounded-xl bg-sand-200 text-burgundy text-xs font-bold"
                   >
-                    → مرحله قبل
+                    مرحله قبل
                   </button>
 
                   <button
@@ -1047,7 +1039,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                     className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-burgundy text-sand-50 text-sm font-extrabold shadow-lg"
                   >
                     <Download className="w-4 h-4" />
-                    <span>دانلود فایل HTML نهایی</span>
+                    <span>دریافت فایل HTML</span>
                   </button>
                 </div>
               </div>
@@ -1061,9 +1053,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
             <div className="px-4 py-3 bg-burgundy text-sand-50 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="text-xs font-extrabold">
-                  پیش‌نمایش زنده و کاملاً تعاملی خروجی HTML
-                </span>
+                <span className="text-xs font-extrabold">پیش‌نمایش زنده</span>
               </div>
 
               <div className="flex items-center gap-1.5">
@@ -1098,7 +1088,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                   title="شروع مجدد پیش‌نمایش"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>ریست</span>
+                  <span>شروع دوباره</span>
                 </button>
               </div>
             </div>
@@ -1106,7 +1096,9 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
             <div className="p-3 bg-sand-100 flex justify-center">
               <div
                 className={`bg-white rounded-2xl overflow-hidden shadow-inner border border-sage/30 transition-all duration-300 ${
-                  previewDevice === 'mobile' ? 'w-[360px] h-[640px]' : 'w-full h-[640px]'
+                  previewDevice === 'mobile'
+                    ? 'w-[320px] sm:w-[360px] h-[560px] sm:h-[640px] max-w-full'
+                    : 'w-full h-[560px] sm:h-[640px]'
                 }`}
               >
                 <iframe
@@ -1120,8 +1112,8 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
             </div>
 
             <div className="px-4 py-2.5 bg-sand-50 border-t border-sand-200 text-[11px] text-sage-700 text-center font-medium">
-              💡 موس را داخل کادر بالا روی دکمه <strong>«نه»</strong> و <strong>«بله»</strong> ببرید
-              و تمام مراحل و سوالات را زنده تست کنید!
+              روی دکمه‌های <strong>«بله»</strong> و <strong>«نه»</strong> کلیک کن و نتیجه را
+              همین‌جا ببین.
             </div>
           </div>
         </div>
@@ -1133,9 +1125,9 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
           <div className="bg-sand-50 border border-sand-300 rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
             <div className="p-5 bg-burgundy text-sand-50 flex items-center justify-between">
               <div>
-                <h3 className="font-extrabold text-base">بانک سوالات آماده دعوت‌نامه</h3>
+                <h3 className="font-extrabold text-base">سوال‌های آماده</h3>
                 <p className="text-xs text-sand-200/85">
-                  هر سوال را با یک کلیک به دعوت‌نامه خود اضافه کنید و در صورت تمایل ویرایشش کنید
+                  هر سوال را با یک کلیک اضافه کن؛ بعداً می‌توانی ویرایشش کنی.
                 </p>
               </div>
               <button

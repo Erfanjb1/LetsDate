@@ -1,17 +1,17 @@
 services:
   app:
     build: .
-    image: delnameh-invitation-studio:latest
-    container_name: delnameh-studio
+    image: letsdate:latest
+    container_name: letsdate
     ports:
       - "${HOST_PORT:-3000}:3000"
     environment:
       NODE_ENV: production
       PORT: 3000
       SQLITE_DB_PATH: /app/data/studio.sqlite
-      APP_JWT_SECRET: ${APP_JWT_SECRET:-change-me-in-production-delnameh-2026}
+      APP_JWT_SECRET: ${APP_JWT_SECRET:-change-me-in-production-letsdate-2026}
     volumes:
-      - delnameh_data:/app/data
+      - letsdate_data:/app/data
     restart: unless-stopped
     healthcheck:
       test:
@@ -27,4 +27,4 @@ services:
       start_period: 15s
 
 volumes:
-  delnameh_data:
+  letsdate_data:

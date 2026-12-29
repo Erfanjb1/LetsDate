@@ -68,11 +68,11 @@ export const MyProjectsView: React.FC<MyProjectsViewProps> = ({
         <div>
           <h1 className="text-2xl font-black text-burgundy flex items-center gap-2">
             <FolderHeart className="w-6 h-6" />
-            <span>دعوت‌نامه‌های ذخیره‌شده من</span>
+            <span>دعوت‌نامه‌های من</span>
           </h1>
-          <p className="text-sm text-sage-600 mt-1">
-            هر زمان بخواهید می‌توانید قالب‌های خود را ویرایش کنید، تمش را تغییر دهید و دوباره خروجی
-            HTML بگیرید.
+          <p className="text-sm text-sage-600 mt-1 leading-relaxed">
+            هر زمان بخواهی می‌توانی دعوت‌نامه‌هایت را ویرایش کنی یا فایل HTML‌شان را دوباره دریافت
+            کنی.
           </p>
         </div>
 
@@ -82,27 +82,27 @@ export const MyProjectsView: React.FC<MyProjectsViewProps> = ({
           className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-burgundy hover:bg-burgundy-600 text-sand-50 text-sm font-extrabold shadow-lg transition"
         >
           <Plus className="w-4 h-4" />
-          <span>طراحی دعوت‌نامه جدید</span>
+          <span>ساخت دعوت‌نامه جدید</span>
         </button>
       </div>
 
       {loading ? (
-        <div className="p-12 text-center text-sage-600 font-bold">در حال بارگذاری پروژه‌ها...</div>
+        <div className="p-12 text-center text-sage-600 font-bold">در حال بارگذاری دعوت‌نامه‌ها...</div>
       ) : projects.length === 0 ? (
         <div className="bg-white rounded-3xl p-12 text-center border border-sand-300 shadow-sm">
           <Sparkles className="w-12 h-12 text-burgundy mx-auto mb-3 opacity-80" />
           <h3 className="text-lg font-extrabold text-burgundy mb-2">
-            هنوز دعوت‌نامه‌ای ذخیره نکرده‌اید
+            هنوز دعوت‌نامه‌ای نساخته‌ای
           </h3>
           <p className="text-sm text-sage-600 mb-6">
-            همین حالا اولین دعوت‌نامه تعاملی خود را با تم دلخواه بسازید!
+            اولین دعوت‌نامه‌ات را در چند دقیقه بساز و ذخیره کن تا همیشه در دسترست باشد.
           </p>
           <button
             type="button"
             onClick={onCreateNew}
             className="px-6 py-3 rounded-xl bg-burgundy text-sand-50 text-sm font-bold"
           >
-            ورود به استودیو طراحی
+            ساخت اولین دعوت‌نامه
           </button>
         </div>
       ) : (
@@ -145,12 +145,12 @@ export const MyProjectsView: React.FC<MyProjectsViewProps> = ({
                       {mech?.emoji} {mech?.titleFa.split('(')[0]}
                     </span>
                     <span className="text-[11px] px-2.5 py-1 rounded-full bg-sand-50 border border-sand-200 text-burgundy-800 font-semibold">
-                      {(p.config.questions || []).length} سوال پس از بله
+                      {(p.config.questions || []).length} سوال بعد از «بله»
                     </span>
                   </div>
 
                   <div className="text-[11px] text-sage-600">
-                    تعداد دانلود HTML: <strong>{p.downloadsCount}</strong> بار
+                    <strong>{p.downloadsCount}</strong> بار دریافت شده
                   </div>
                 </div>
 
@@ -161,7 +161,7 @@ export const MyProjectsView: React.FC<MyProjectsViewProps> = ({
                     className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-sand-200 hover:bg-sand-300 text-burgundy text-xs font-bold transition"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
-                    <span>ویرایش در استودیو</span>
+                    <span>ویرایش</span>
                   </button>
 
                   <button
@@ -170,7 +170,7 @@ export const MyProjectsView: React.FC<MyProjectsViewProps> = ({
                     className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-burgundy hover:bg-burgundy-600 text-sand-50 text-xs font-bold transition"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>دانلود HTML</span>
+                    <span>دریافت HTML</span>
                   </button>
 
                   <button

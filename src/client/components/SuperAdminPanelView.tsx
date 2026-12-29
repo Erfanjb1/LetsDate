@@ -83,7 +83,7 @@ export const SuperAdminPanelView: React.FC = () => {
       setNewName('');
       setNewEmail('');
       setNewPassword('');
-      notify(`حساب جدید با نقش «${newRole}» ایجاد شد ✨`);
+      notify('حساب جدید ایجاد شد.');
       await loadSuperData();
     } catch (err: any) {
       alert(err?.message || 'خطا در ساخت حساب');
@@ -127,7 +127,7 @@ export const SuperAdminPanelView: React.FC = () => {
       const res = await apiClient.updateSystemSettings(sysSettings);
       setSysSettings(res.settings);
       await refreshCatalog();
-      notify('تنظیمات کل سیستم با موفقیت ذخیره و اعمال شد 👑');
+      notify('تنظیمات سایت ذخیره شد.');
     } catch (err: any) {
       alert(err?.message || 'خطا در ذخیره تنظیمات');
     }
@@ -145,12 +145,11 @@ export const SuperAdminPanelView: React.FC = () => {
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sand/20 border border-sand/30 text-sand text-xs font-extrabold mb-2">
             <Crown className="w-4 h-4" />
-            <span>سطح دسترسی ۱۰۰٪ سوپر ادمین کل سیستم</span>
+            <span>دسترسی مدیر ارشد</span>
           </div>
-          <h1 className="text-2xl font-black">مرکز فرماندهی و مدیریت ارشد سایت</h1>
+          <h1 className="text-2xl font-black">مدیریت کل LetsDate</h1>
           <p className="text-xs sm:text-sm text-sand-200/85 mt-1">
-            مدیریت مدیران، ارتقای نقش‌ها، حذف دائمی، کنترل ۱۱ تم، تنظیمات هسته پلتفرم، خروجی CSV و
-            لاگ‌های امنیتی
+            مدیریت حساب‌ها و نقش‌ها، تم‌ها، تنظیمات سایت و گزارش فعالیت‌ها
           </p>
         </div>
 
@@ -160,17 +159,17 @@ export const SuperAdminPanelView: React.FC = () => {
           className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-sand text-burgundy text-xs sm:text-sm font-black shadow hover:bg-sand-200 transition self-start lg:self-center"
         >
           <FileSpreadsheet className="w-4 h-4" />
-          <span>خروجی CSV کامل کاربران سایت</span>
+          <span>دریافت فایل CSV کاربران</span>
         </button>
       </div>
 
       {/* Sub-tabs */}
       <div className="flex flex-wrap gap-2">
         {[
-          { id: 'accounts', label: 'مدیران، نقش‌ها و حذف دائمی', icon: <UserPlus className="w-4 h-4" /> },
-          { id: 'themes', label: 'مدیریت ۱۱ تم سیستم', icon: <Palette className="w-4 h-4" /> },
-          { id: 'settings', label: 'تنظیمات کل سایت', icon: <Settings className="w-4 h-4" /> },
-          { id: 'logs', label: 'لاگ فعالیت‌ها (Audit Logs)', icon: <ScrollText className="w-4 h-4" /> },
+          { id: 'accounts', label: 'حساب‌ها و نقش‌ها', icon: <UserPlus className="w-4 h-4" /> },
+          { id: 'themes', label: 'مدیریت تم‌ها', icon: <Palette className="w-4 h-4" /> },
+          { id: 'settings', label: 'تنظیمات سایت', icon: <Settings className="w-4 h-4" /> },
+          { id: 'logs', label: 'گزارش فعالیت‌ها', icon: <ScrollText className="w-4 h-4" /> },
         ].map((item) => (
           <button
             key={item.id}
@@ -198,9 +197,7 @@ export const SuperAdminPanelView: React.FC = () => {
       {tab === 'accounts' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-sand-300 shadow-sm">
-            <h3 className="font-extrabold text-base text-burgundy mb-4">
-              ایجاد مستقیم حساب (کاربر / ادمین / سوپر ادمین)
-            </h3>
+            <h3 className="font-extrabold text-base text-burgundy mb-4">ایجاد حساب جدید</h3>
             <form onSubmit={handleCreateAccount} className="space-y-3.5">
               <div>
                 <label className="block text-xs font-bold text-sage-700 mb-1">نام کامل</label>
@@ -222,7 +219,7 @@ export const SuperAdminPanelView: React.FC = () => {
                   dir="ltr"
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
-                  placeholder="new-admin@delnameh.ir"
+                  placeholder="name@letsdate.app"
                   className="w-full px-3.5 py-2.5 rounded-xl bg-sand-50 border border-sage/40 text-sm text-left"
                 />
               </div>
@@ -249,9 +246,9 @@ export const SuperAdminPanelView: React.FC = () => {
                     onChange={(e) => setNewRole(e.target.value as UserRole)}
                     className="w-full px-3 py-2.5 rounded-xl bg-sand-50 border border-sage/40 text-xs font-bold text-burgundy"
                   >
-                    <option value="user">کاربر عادی</option>
-                    <option value="admin">ادمین سایت</option>
-                    <option value="super_admin">سوپر ادمین ۱۰۰٪</option>
+                    <option value="user">کاربر</option>
+                    <option value="admin">ادمین</option>
+                    <option value="super_admin">مدیر ارشد</option>
                   </select>
                 </div>
 
@@ -273,14 +270,14 @@ export const SuperAdminPanelView: React.FC = () => {
                 type="submit"
                 className="w-full py-3 rounded-xl bg-burgundy text-sand-50 text-xs font-extrabold shadow"
               >
-                ثبت فوری حساب در سیستم
+                ایجاد حساب
               </button>
             </form>
           </div>
 
           <div className="lg:col-span-7 bg-white rounded-3xl p-6 border border-sand-300 shadow-sm">
             <h3 className="font-extrabold text-base text-burgundy mb-4">
-              کنترل ۱۰۰٪ نقش‌ها و حذف دائمی حساب‌ها
+              مدیریت نقش‌ها و حساب‌ها
             </h3>
             <div className="space-y-2.5 max-h-[460px] overflow-y-auto">
               {usersList.map((u) => {
@@ -314,9 +311,9 @@ export const SuperAdminPanelView: React.FC = () => {
                           }}
                           className="px-2.5 py-1.5 rounded-xl bg-white border border-sage/40 text-xs font-bold text-burgundy"
                         >
-                          <option value="user">کاربر عادی</option>
-                          <option value="admin">ادمین سایت</option>
-                          <option value="super_admin">سوپر ادمین ۱۰۰٪</option>
+                          <option value="user">کاربر</option>
+                          <option value="admin">ادمین</option>
+                          <option value="super_admin">مدیر ارشد</option>
                         </select>
 
                         <button
@@ -330,7 +327,7 @@ export const SuperAdminPanelView: React.FC = () => {
                       </div>
                     ) : (
                       <span className="text-[11px] px-3 py-1 rounded-full bg-burgundy text-sand-50 font-bold">
-                        حساب سوپر ادمین شما
+                        حساب مدیریت شما
                       </span>
                     )}
                   </div>
@@ -345,10 +342,10 @@ export const SuperAdminPanelView: React.FC = () => {
       {tab === 'themes' && (
         <div className="bg-white rounded-3xl p-6 border border-sand-300 shadow-sm">
           <h3 className="font-extrabold text-base text-burgundy mb-1">
-            مدیریت تم‌های در دسترس کاربران ({allThemes.length} تم)
+            مدیریت تم‌ها ({allThemes.length} تم)
           </h3>
           <p className="text-xs text-sage-600 mb-5">
-            هر تمی که فعال باشد در گالری استودیو برای کاربران نمایش داده می‌شود.
+            هر تمی که فعال باشد در گالری تم‌ها به کاربران نمایش داده می‌شود.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -397,9 +394,7 @@ export const SuperAdminPanelView: React.FC = () => {
       {/* 3. SYSTEM SETTINGS */}
       {tab === 'settings' && sysSettings && (
         <div className="bg-white rounded-3xl p-6 border border-sand-300 shadow-sm max-w-2xl">
-          <h3 className="font-extrabold text-base text-burgundy mb-4">
-            تنظیمات هسته و ظرفیت پلتفرم
-          </h3>
+          <h3 className="font-extrabold text-base text-burgundy mb-4">تنظیمات سایت</h3>
           <form onSubmit={handleSaveSystemSettings} className="space-y-4">
             <label className="flex items-center justify-between p-4 rounded-2xl bg-sand-50 border border-sand-200 cursor-pointer">
               <div>
@@ -407,8 +402,8 @@ export const SuperAdminPanelView: React.FC = () => {
                   امکان ثبت‌نام کاربران جدید
                 </div>
                 <div className="text-xs text-sage-600">
-                  در صورت غیرفعال بودن، فقط کاربران فعلی و حساب‌های ساخته‌شده توسط سوپر ادمین وارد
-                  می‌شوند.
+                  در صورت غیرفعال بودن، فقط کاربران فعلی و حساب‌هایی که مدیر ارشد می‌سازد می‌توانند
+                  وارد شوند.
                 </div>
               </div>
               <input
@@ -474,7 +469,7 @@ export const SuperAdminPanelView: React.FC = () => {
                     platformAnnouncement: e.target.value,
                   })
                 }
-                placeholder="مثلاً: تم‌های جدید بهاری به استودیو اضافه شدند! 🌸"
+                placeholder="مثلاً: تم‌های جدید اضافه شدند! 🌸"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-sand-50 border border-sage/40 text-sm"
               />
             </div>
@@ -484,7 +479,7 @@ export const SuperAdminPanelView: React.FC = () => {
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-burgundy text-sand-50 text-xs font-extrabold shadow"
             >
               <Check className="w-4 h-4" />
-              <span>ذخیره تنظیمات کل سیستم</span>
+              <span>ذخیره تنظیمات</span>
             </button>
           </form>
         </div>
@@ -495,7 +490,7 @@ export const SuperAdminPanelView: React.FC = () => {
         <div className="bg-white rounded-3xl border border-sand-300 shadow-sm overflow-hidden">
           <div className="p-5 border-b border-sand-200 flex items-center justify-between">
             <h3 className="font-extrabold text-base text-burgundy">
-              لاگ کامل رخدادها و فعالیت‌های مدیریتی سیستم
+              گزارش فعالیت‌های مدیریتی
             </h3>
             <span className="text-xs text-sage-600 font-bold">
               مجموع ثبت‌شده: {logsData?.total || 0} رخداد
@@ -521,7 +516,11 @@ export const SuperAdminPanelView: React.FC = () => {
                     <td className="py-3 px-4 font-bold text-burgundy-900">
                       {log.actorName}{' '}
                       <span className="text-[10px] px-2 py-0.5 rounded bg-sand-200 text-burgundy">
-                        {log.actorRole}
+                        {log.actorRole === 'super_admin'
+                          ? 'مدیر ارشد'
+                          : log.actorRole === 'admin'
+                          ? 'ادمین'
+                          : 'کاربر'}
                       </span>
                     </td>
                     <td className="py-3 px-4 font-mono text-[11px] text-burgundy font-bold">

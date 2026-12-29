@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import {
-  Palette,
+  Heart,
   FolderHeart,
   Users,
   Crown,
   LogOut,
   UserCog,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -41,9 +40,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const roleBadge =
     user.role === 'super_admin'
-      ? { label: 'سوپر ادمین ۱۰۰٪', cls: 'bg-sand text-burgundy font-extrabold' }
+      ? { label: 'مدیر ارشد', cls: 'bg-sand text-burgundy font-extrabold' }
       : user.role === 'admin'
-      ? { label: 'ادمین سایت', cls: 'bg-sand-200 text-burgundy font-bold' }
+      ? { label: 'ادمین', cls: 'bg-sand-200 text-burgundy font-bold' }
       : { label: 'کاربر', cls: 'bg-sage-200/80 text-burgundy-900 font-semibold' };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -57,7 +56,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         setCurrPass('');
         setNewPass('');
       }
-      setMsg({ type: 'ok', text: 'اطلاعات حساب با موفقیت ذخیره شد ✨' });
+      setMsg({ type: 'ok', text: 'اطلاعات حساب ذخیره شد.' });
     } catch (err: any) {
       setMsg({ type: 'err', text: err?.message || 'خطا در ذخیره پروفایل' });
     }
@@ -81,14 +80,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="flex items-center gap-2.5 text-right group"
             >
               <div className="w-9 h-9 rounded-xl bg-sand flex items-center justify-center text-burgundy shadow-sm group-hover:scale-105 transition">
-                <Sparkles className="w-5 h-5" />
+                <Heart className="w-5 h-5 fill-burgundy" />
               </div>
-              <div className="hidden sm:block">
+              <div className="hidden sm:block text-right">
                 <div className="font-black text-base tracking-tight text-sand-50 leading-none">
-                  استودیو دِل‌نامه
+                  LetsDate
                 </div>
                 <div className="text-[11px] text-sand-200/80 mt-0.5">
-                  طراحی دعوت‌نامه تعاملی HTML
+                  دعوت‌نامه‌های عاشقانه تعاملی
                 </div>
               </div>
             </button>
@@ -105,8 +104,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   : 'text-sand-100/85 hover:bg-white/10'
               }`}
             >
-              <Palette className="w-4 h-4" />
-              <span>استودیو طراحی</span>
+              <Heart className="w-4 h-4" />
+              <span>ساخت دعوت‌نامه</span>
             </button>
 
             <button
@@ -119,7 +118,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }`}
             >
               <FolderHeart className="w-4 h-4" />
-              <span>پروژه‌های من</span>
+              <span>دعوت‌نامه‌های من</span>
             </button>
 
             {isAdminOrSuper && (
@@ -133,7 +132,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }`}
               >
                 <Users className="w-4 h-4" />
-                <span>مدیریت کاربران (ادمین)</span>
+                <span>مدیریت کاربران</span>
               </button>
             )}
 
@@ -148,7 +147,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }`}
               >
                 <Crown className="w-4 h-4 text-sand" />
-                <span>سوپر ادمین ۱۰۰٪</span>
+                <span>مدیریت کل</span>
               </button>
             )}
           </nav>
@@ -160,7 +159,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={onNewInvitation}
               className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-sand-100 text-xs font-semibold border border-sand/25 transition"
             >
-              <span>+ پروژه خام جدید</span>
+              <span>+ دعوت‌نامه جدید</span>
             </button>
 
             <button

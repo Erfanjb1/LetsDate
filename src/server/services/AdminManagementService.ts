@@ -113,7 +113,7 @@ export class AdminManagementService {
 
   private assertSuperAdmin(actor: UserDTO): void {
     if (actor.role !== 'super_admin') {
-      throw new ForbiddenError('این قابلیت ۱۰۰٪ اختصاصی سوپر ادمین کل سیستم است.');
+      throw new ForbiddenError('این قابلیت فقط برای مدیر ارشد در دسترس است.');
     }
   }
 

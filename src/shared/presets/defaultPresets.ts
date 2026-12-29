@@ -113,7 +113,7 @@ export const INITIAL_PRESET_QUESTIONS: SeedPresetQuestion[] = [
     options: [],
   },
 
-  // English Presets (Matching For_Nasims_Eyes_Only style)
+  // English Presets
   {
     category: 'Date Venue',
     language: 'en',
@@ -199,8 +199,8 @@ export function createDefaultInvitationConfig(
   senderName = '',
   partnerName = ''
 ): InvitationConfig {
-  const sName = senderName || (language === 'fa' ? 'عرفان' : 'Erfan');
-  const pName = partnerName || (language === 'fa' ? 'نسیم' : 'Nasim');
+  const sName = senderName || (language === 'fa' ? 'سارا' : 'Sara');
+  const pName = partnerName || (language === 'fa' ? 'امین' : 'Amin');
 
   if (language === 'en') {
     return {
