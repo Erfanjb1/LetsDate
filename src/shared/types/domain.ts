@@ -7,7 +7,12 @@ export type ButtonMechanicType =
   | 'classic-grow'
   | 'runaway-dodge'
   | 'magic-flip-clones'
-  | 'broken-hinge-parachute';
+  | 'broken-hinge-parachute'
+  | 'ice-melt'
+  | 'magnet-pull'
+  | 'countdown-fate'
+  | 'balloon-pop'
+  | 'spin-orbit';
 
 export type QuestionType = 'single' | 'multiple' | 'text';
 

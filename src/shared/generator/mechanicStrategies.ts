@@ -41,6 +41,46 @@ export const BUTTON_MECHANICS: MechanicDescriptor[] = [
       'بار اول جای دکمه‌ها عوض می‌شود، بار دوم پیچ دکمه «نه» شل و کج می‌شود و بار سوم با چتر نجات 🪂 از صفحه خارج می‌شود!',
     emoji: '🪂',
   },
+  {
+    id: 'ice-melt',
+    titleFa: 'آب‌شدن یخ',
+    badgeFa: 'باحال',
+    descriptionFa:
+      'دکمه «نه» یخ می‌زند؛ با هر کلیک ترک می‌خورد، آب می‌شود و بالاخره به یک قطره آب تبدیل می‌شود!',
+    emoji: '🧊',
+  },
+  {
+    id: 'magnet-pull',
+    titleFa: 'آهنربای «بله»',
+    badgeFa: 'جذاب',
+    descriptionFa:
+      'دکمه «نه» کم‌کم به سمت دکمه «بله» کشیده و جذب می‌شود؛ انگار «بله» یه آهنربای واقعیه!',
+    emoji: '🧲',
+  },
+  {
+    id: 'countdown-fate',
+    titleFa: 'شمارش معکوس سرنوشت',
+    badgeFa: 'هیجانی',
+    descriptionFa:
+      'با هر کلیک روی «نه» شمارش معکوس شروع می‌شود: ۳، ۲، ۱... و بعد خود «نه» هم به «بله» تبدیل می‌شود!',
+    emoji: '⏳',
+  },
+  {
+    id: 'balloon-pop',
+    titleFa: 'پرواز با بادکنک',
+    badgeFa: 'نمایشی',
+    descriptionFa:
+      'دکمه «نه» به یه بادکنک بسته می‌شود؛ با هر کلیک بالاتر می‌رود تا بالاخره بترکد و محو شود!',
+    emoji: '🎈',
+  },
+  {
+    id: 'spin-orbit',
+    titleFa: 'چرخش دور «بله»',
+    badgeFa: 'سرم گیج‌کن',
+    descriptionFa:
+      'دکمه «نه» دور دکمه «بله» می‌چرخد، گیج می‌شود و آخر سر روی «بله» فرود می‌آید و محو می‌شود!',
+    emoji: '🌪️',
+  },
 ];
 
 /**
@@ -511,6 +551,478 @@ export function buildMechanicScript(
             ctx.btnNo.style.transformOrigin = '';
             ctx.btnNo.style.transform = '';
             ctx.btnYes.style.transform = '';
+            ctx.btnNo.querySelector('.btn-no-label').textContent = initialNoText;
+            ctx.subtextHint.textContent = hintPhrases[0];
+            ctx.subtextHint.style.color = '';
+          }
+        };
+      }
+      `;
+    }
+
+    case 'ice-melt': {
+      const meltLabels = isFa
+        ? ['یخ زدم! 🥶', 'دارم ترک می‌خورم! 🧊', 'دارم آب می‌شم... 💧', 'آب شدم! 💦']
+        : ['I am frozen! 🥶', 'I am cracking! 🧊', 'I am melting... 💧', 'I melted! 💦'];
+      const meltTips = isFa
+        ? [
+            'ای وای، دکمه «نه» یخ زد! یه کلیک دیگه بزن تا آب بشه... 🧊',
+            'ترک خورد! داری به «بله» نزدیک‌تر می‌شی 😉',
+            'داره آب می‌شه... فقط «بله» مونده! 💧',
+            'دکمه «نه» آب شد! دیگه فقط «بله» مونده 💖',
+          ]
+        : [
+            'Oh no, the No button froze! Click again to melt it... 🧊',
+            'It is cracking! You are getting closer to YES 😉',
+            'It is melting away... only YES remains! 💧',
+            'The No button melted away! Only YES is left 💖',
+          ];
+      return `
+      function initMechanic(ctx) {
+        ${commonArrays}
+        const meltLabels = ${JSON.stringify(meltLabels)};
+        const meltTips = ${JSON.stringify(meltTips)};
+        let stage = 0;
+        let active = true;
+        let puddle = null;
+        const initialNoText = ctx.btnNo.querySelector('.btn-no-label').textContent;
+
+        function melt(e) {
+          if (!active || stage >= 4) return;
+          if (e) e.preventDefault();
+          stage++;
+          ctx.playPopSound(stage + 1);
+          ctx.btnNo.style.transition = 'transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.4s ease, filter 0.4s ease, border-radius 0.45s ease, background 0.35s ease, color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease';
+          ctx.btnNo.style.background = 'linear-gradient(135deg, rgba(224,242,254,0.96), rgba(125,211,252,0.82))';
+          ctx.btnNo.style.color = '#0c4a6e';
+          ctx.btnNo.style.borderColor = '#7dd3fc';
+          ctx.btnNo.style.boxShadow = '0 8px 22px rgba(14,165,233,0.28)';
+          ctx.btnNo.querySelector('.btn-no-label').textContent = meltLabels[stage - 1];
+          ctx.spawnFloatingEmoji(e, ['❄️', '💧', '🧊', '💦'][stage % 4]);
+          if (stage === 1) {
+            ctx.btnNo.style.transform = 'rotate(-3deg) scale(0.96)';
+          } else if (stage === 2) {
+            ctx.btnNo.style.transform = 'rotate(4deg) scale(0.86) skewX(-5deg)';
+            ctx.btnNo.style.borderRadius = '22px 14px 24px 12px';
+          } else if (stage === 3) {
+            ctx.btnNo.style.transform = 'rotate(-6deg) scale(0.68) translateY(8px)';
+            ctx.btnNo.style.opacity = '0.65';
+            ctx.btnNo.style.filter = 'blur(0.6px)';
+            ctx.btnNo.style.borderRadius = '45% 55% 50% 50%';
+          } else {
+            ctx.btnNo.style.transform = 'scale(0.15) rotate(12deg) translateY(22px)';
+            ctx.btnNo.style.opacity = '0';
+            ctx.btnNo.style.pointerEvents = 'none';
+            puddle = document.createElement('div');
+            puddle.textContent = IS_FA ? '💧 آب شد!' : '💧 Melted!';
+            puddle.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;padding:8px 14px;border-radius:999px;background:rgba(125,211,252,0.25);color:var(--text-muted);font-size:0.82rem;font-weight:700;';
+            ctx.buttonArea.appendChild(puddle);
+            ctx.btnYes.style.transform = 'scale(1.22)';
+          }
+          ctx.subtextHint.textContent = meltTips[stage - 1];
+          ctx.subtextHint.style.color = 'var(--primary)';
+        }
+
+        ctx.btnNo.addEventListener('click', melt);
+
+        return {
+          cleanup() {
+            active = false;
+            if (puddle && puddle.parentNode) puddle.parentNode.removeChild(puddle);
+          },
+          reset() {
+            active = true;
+            stage = 0;
+            if (puddle && puddle.parentNode) puddle.parentNode.removeChild(puddle);
+            puddle = null;
+            ctx.btnNo.removeAttribute('style');
+            ctx.btnYes.style.transform = '';
+            ctx.btnNo.querySelector('.btn-no-label').textContent = initialNoText;
+            ctx.subtextHint.textContent = hintPhrases[0];
+            ctx.subtextHint.style.color = '';
+          }
+        };
+      }
+      `;
+    }
+
+    case 'magnet-pull': {
+      const magnetLabels = isFa
+        ? ['یه چیزی داره می‌کشم! 🧲', 'نزدیک‌تر شدم! 💫', 'چسبیدم به «بله»! 😅', 'جذب شدم! 💖']
+        : ['Something is pulling me! 🧲', 'Getting closer! 💫', 'Stuck to YES! 😅', 'Absorbed! 💖'];
+      const magnetTips = isFa
+        ? [
+            'دکمه «نه» یه چیزی رو حس می‌کنه... 🧲',
+            'داره کشیده می‌شه سمت «بله»! 💫',
+            'نزدیک بود! یه قدم دیگه... 😅',
+            'دکمه «نه» کامل جذب «بله» شد! 🧲💖',
+          ]
+        : [
+            'The No button feels a pull... 🧲',
+            'It is being pulled toward YES! 💫',
+            'So close! One more step... 😅',
+            'The No button got absorbed by YES! 🧲💖',
+          ];
+      return `
+      function initMechanic(ctx) {
+        ${commonArrays}
+        const magnetLabels = ${JSON.stringify(magnetLabels)};
+        const magnetTips = ${JSON.stringify(magnetTips)};
+        let step = 0;
+        let active = true;
+        let fixed = false;
+        let lastAt = 0;
+        const initialNoText = ctx.btnNo.querySelector('.btn-no-label').textContent;
+
+        function pull(e) {
+          if (!active || step >= 4) return;
+          const now = Date.now();
+          if (now - lastAt < 260) return;
+          lastAt = now;
+          if (e) e.preventDefault();
+          if (!fixed) {
+            fixed = true;
+            const r0 = ctx.btnNo.getBoundingClientRect();
+            ctx.btnNo.style.position = 'fixed';
+            ctx.btnNo.style.left = r0.left + 'px';
+            ctx.btnNo.style.top = r0.top + 'px';
+            ctx.btnNo.style.margin = '0';
+            ctx.btnNo.style.zIndex = '60';
+            ctx.btnNo.style.transition = 'left 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), top 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.5s ease, opacity 0.35s ease';
+            void ctx.btnNo.offsetWidth;
+          }
+          const noRect = ctx.btnNo.getBoundingClientRect();
+          const yesRect = ctx.btnYes.getBoundingClientRect();
+          step++;
+          ctx.playPopSound(step + 2);
+          const noCx = noRect.left + noRect.width / 2;
+          const noCy = noRect.top + noRect.height / 2;
+          const yesCx = yesRect.left + yesRect.width / 2;
+          const yesCy = yesRect.top + yesRect.height / 2;
+          const frac = step >= 4 ? 1 : step * 0.27;
+          const wobble = step >= 4 ? 0 : (Math.random() - 0.5) * 22;
+          const targetCx = noCx + (yesCx - noCx) * frac + wobble;
+          const targetCy = noCy + (yesCy - noCy) * frac + wobble;
+          ctx.btnNo.style.left = Math.round(targetCx - noRect.width / 2) + 'px';
+          ctx.btnNo.style.top = Math.round(targetCy - noRect.height / 2) + 'px';
+          ctx.btnNo.style.transform = 'rotate(' + ((step % 2 ? 1 : -1) * step * 5) + 'deg) scale(' + Math.max(0.55, 1 - step * 0.09) + ')';
+          ctx.btnNo.querySelector('.btn-no-label').textContent = magnetLabels[step - 1];
+          ctx.subtextHint.textContent = magnetTips[step - 1];
+          ctx.subtextHint.style.color = 'var(--primary)';
+          ctx.spawnFloatingEmoji(e, step % 2 ? '🧲' : '💖');
+          if (step >= 4) {
+            ctx.btnNo.style.transform = 'scale(0.1) rotate(40deg)';
+            ctx.btnNo.style.opacity = '0';
+            ctx.btnNo.style.pointerEvents = 'none';
+            ctx.btnYes.style.transition = 'transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1)';
+            ctx.btnYes.style.transform = 'scale(1.25)';
+          }
+        }
+
+        ctx.btnNo.addEventListener('click', pull);
+        ctx.btnNo.addEventListener('mouseenter', pull);
+
+        return {
+          cleanup() {
+            active = false;
+          },
+          reset() {
+            active = true;
+            step = 0;
+            fixed = false;
+            lastAt = 0;
+            ctx.btnNo.removeAttribute('style');
+            ctx.btnYes.style.transform = '';
+            ctx.btnYes.style.transition = '';
+            ctx.btnNo.querySelector('.btn-no-label').textContent = initialNoText;
+            ctx.subtextHint.textContent = hintPhrases[0];
+            ctx.subtextHint.style.color = '';
+          }
+        };
+      }
+      `;
+    }
+
+    case 'countdown-fate': {
+      const countdownLabels = isFa
+        ? ['۳... ⏳', '۲... ⏳', '۱... ⏳', 'بله! 😅']
+        : ['3... ⏳', '2... ⏳', '1... ⏳', 'YES! 😅'];
+      const countdownTips = isFa
+        ? [
+            'عجله نکن... ۳ ثانیه وقت داری! 😉',
+            '۲ ثانیه مونده تا تصمیم سرنوشت‌ساز! ⏳',
+            '۱ ثانیه! آخرین فرصت «نه» گفتن! 😅',
+            'وقت تمام! انگار سرنوشت گفته «بله»! 😍',
+          ]
+        : [
+            'Wait for it... 3 seconds to decide! 😉',
+            '2 seconds left for the big decision! ⏳',
+            '1 second! Last chance to say no! 😅',
+            'Time is up! Destiny says YES! 😍',
+          ];
+      return `
+      function initMechanic(ctx) {
+        ${commonArrays}
+        const countdownLabels = ${JSON.stringify(countdownLabels)};
+        const countdownTips = ${JSON.stringify(countdownTips)};
+        let step = 0;
+        let transformed = false;
+        let active = true;
+        const initialNoText = ctx.btnNo.querySelector('.btn-no-label').textContent;
+
+        function onCountdown(e) {
+          if (!active) return;
+          if (transformed) {
+            ctx.onYesSelected();
+            return;
+          }
+          if (e) e.preventDefault();
+          step++;
+          ctx.playPopSound(step + 1);
+          const label = ctx.btnNo.querySelector('.btn-no-label');
+          if (step <= 3) {
+            label.textContent = countdownLabels[step - 1];
+            ctx.btnNo.style.transition = 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease';
+            ctx.btnNo.style.transform = 'scale(' + (1 + step * 0.12) + ') rotate(' + (step % 2 ? -4 : 4) + 'deg)';
+            ctx.btnNo.style.boxShadow = '0 0 0 ' + (step * 5) + 'px rgba(89, 9, 7, 0.10)';
+            ctx.spawnFloatingEmoji(e, ['3️⃣', '2️⃣', '1️⃣'][step - 1]);
+          } else {
+            transformed = true;
+            label.textContent = countdownLabels[3];
+            ctx.btnNo.style.transform = 'scale(1.05) rotate(0deg)';
+            ctx.btnNo.style.background = 'var(--primary-gradient)';
+            ctx.btnNo.style.color = '#ffffff';
+            ctx.btnNo.style.borderColor = 'transparent';
+            ctx.btnNo.style.boxShadow = '0 10px 25px rgba(0,0,0,0.18)';
+            ctx.btnYes.style.transition = 'transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)';
+            ctx.btnYes.style.transform = 'scale(1.16)';
+            ctx.spawnFloatingEmoji(e, '💖');
+          }
+          ctx.subtextHint.textContent = countdownTips[Math.min(step, 4) - 1];
+          ctx.subtextHint.style.color = 'var(--primary)';
+        }
+
+        ctx.btnNo.addEventListener('click', onCountdown);
+
+        return {
+          cleanup() {
+            active = false;
+          },
+          reset() {
+            active = true;
+            step = 0;
+            transformed = false;
+            ctx.btnNo.removeAttribute('style');
+            ctx.btnYes.style.transform = '';
+            ctx.btnYes.style.transition = '';
+            ctx.btnNo.querySelector('.btn-no-label').textContent = initialNoText;
+            ctx.subtextHint.textContent = hintPhrases[0];
+            ctx.subtextHint.style.color = '';
+          }
+        };
+      }
+      `;
+    }
+
+    case 'balloon-pop': {
+      const balloonLabels = isFa
+        ? ['دارم سبک می‌شم! 🎈', 'بالاتر می‌رم! ☁️', 'ترکید! 💥']
+        : ['I feel lighter! 🎈', 'Going up! ☁️', 'POP! 💥'];
+      const balloonTips = isFa
+        ? [
+            'دکمه «نه» با بادکنک داره می‌ره بالا! 🎈',
+            'داره از صفحه خارج می‌شه... یه کلیک دیگه! ☁️',
+            'بادکنک ترکید! فقط دکمه «بله» واستاده 💖',
+          ]
+        : [
+            'The No button is floating away with a balloon! 🎈',
+            'It is drifting off screen... one more click! ☁️',
+            'Pop! Only the YES button is left 💖',
+          ];
+      return `
+      function initMechanic(ctx) {
+        ${commonArrays}
+        const balloonLabels = ${JSON.stringify(balloonLabels)};
+        const balloonTips = ${JSON.stringify(balloonTips)};
+        let stage = 0;
+        let active = true;
+        let balloonEl = null;
+        const initialNoText = ctx.btnNo.querySelector('.btn-no-label').textContent;
+
+        function attachBalloon() {
+          const rect = ctx.btnNo.getBoundingClientRect();
+          ctx.btnNo.style.position = 'fixed';
+          ctx.btnNo.style.left = rect.left + 'px';
+          ctx.btnNo.style.top = rect.top + 'px';
+          ctx.btnNo.style.margin = '0';
+          ctx.btnNo.style.zIndex = '60';
+          ctx.btnNo.style.transition = 'left 0.65s cubic-bezier(0.34, 1.4, 0.64, 1), top 0.65s cubic-bezier(0.34, 1.4, 0.64, 1), transform 0.65s ease, opacity 0.35s ease';
+          balloonEl = document.createElement('div');
+          balloonEl.textContent = '🎈';
+          balloonEl.style.cssText = 'position:fixed;z-index:59;font-size:2rem;line-height:1;pointer-events:none;transition:left 0.65s cubic-bezier(0.34, 1.4, 0.64, 1), top 0.65s cubic-bezier(0.34, 1.4, 0.64, 1), transform 0.4s ease, opacity 0.3s ease;';
+          balloonEl.style.left = (rect.left + rect.width / 2 - 16) + 'px';
+          balloonEl.style.top = (rect.top - 46) + 'px';
+          document.body.appendChild(balloonEl);
+          void ctx.btnNo.offsetWidth;
+        }
+
+        function fly(e) {
+          if (!active || stage >= 3) return;
+          if (e) e.preventDefault();
+          if (!balloonEl) attachBalloon();
+          stage++;
+          ctx.playPopSound(stage + 1);
+          const rect = ctx.btnNo.getBoundingClientRect();
+          const curLeft = parseFloat(ctx.btnNo.style.left) || rect.left;
+          const curTop = parseFloat(ctx.btnNo.style.top) || rect.top;
+          if (stage < 3) {
+            const dx = stage === 1 ? 55 : -75;
+            const nx = Math.max(12, Math.min(window.innerWidth - rect.width - 12, curLeft + dx));
+            const ny = Math.max(12, curTop - 95);
+            ctx.btnNo.style.left = nx + 'px';
+            ctx.btnNo.style.top = ny + 'px';
+            ctx.btnNo.style.transform = 'rotate(' + (stage === 1 ? 8 : -9) + 'deg) scale(' + (0.98 - stage * 0.05) + ')';
+            if (balloonEl) {
+              balloonEl.style.left = (nx + rect.width / 2 - 16) + 'px';
+              balloonEl.style.top = (ny - 46) + 'px';
+              balloonEl.style.transform = 'rotate(' + (stage === 1 ? -8 : 9) + 'deg)';
+            }
+            ctx.spawnFloatingEmoji(e, '🎈');
+          } else {
+            ctx.btnNo.querySelector('.btn-no-label').textContent = balloonLabels[2];
+            ctx.btnNo.style.transform = 'scale(0.2) rotate(20deg)';
+            ctx.btnNo.style.opacity = '0';
+            ctx.btnNo.style.pointerEvents = 'none';
+            if (balloonEl) {
+              balloonEl.style.opacity = '0';
+              balloonEl.style.transform = 'scale(1.8)';
+            }
+            ctx.btnYes.style.transition = 'transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1)';
+            ctx.btnYes.style.transform = 'scale(1.24)';
+            ctx.spawnFloatingEmoji(e, '💥');
+          }
+          ctx.btnNo.querySelector('.btn-no-label').textContent = balloonLabels[Math.min(stage - 1, 2)];
+          ctx.subtextHint.textContent = balloonTips[stage - 1];
+          ctx.subtextHint.style.color = 'var(--primary)';
+        }
+
+        ctx.btnNo.addEventListener('click', fly);
+
+        return {
+          cleanup() {
+            active = false;
+            if (balloonEl && balloonEl.parentNode) balloonEl.parentNode.removeChild(balloonEl);
+            balloonEl = null;
+          },
+          reset() {
+            active = true;
+            stage = 0;
+            if (balloonEl && balloonEl.parentNode) balloonEl.parentNode.removeChild(balloonEl);
+            balloonEl = null;
+            ctx.btnNo.removeAttribute('style');
+            ctx.btnYes.style.transform = '';
+            ctx.btnYes.style.transition = '';
+            ctx.btnNo.querySelector('.btn-no-label').textContent = initialNoText;
+            ctx.subtextHint.textContent = hintPhrases[0];
+            ctx.subtextHint.style.color = '';
+          }
+        };
+      }
+      `;
+    }
+
+    case 'spin-orbit': {
+      const orbitLabels = isFa
+        ? ['دارم دور «بله» می‌چرخم! 🌪️', 'سرم گیج رفت! 😵‍💫', 'رسیدم به «بله»! 💫']
+        : ['Spinning around YES! 🌪️', 'I feel dizzy! 😵‍💫', 'Landed on YES! 💫'];
+      const orbitTips = isFa
+        ? [
+            'دکمه «نه» داره دور «بله» می‌چرخه! 🌪️',
+            'سرم گیج رفت... یه چرخش دیگه! 😵‍💫',
+            'دکمه «نه» روی «بله» فرود آمد و محو شد! 💫',
+          ]
+        : [
+            'The No button is spinning around YES! 🌪️',
+            'Feeling dizzy... one more spin! 😵‍💫',
+            'The No button landed on YES and vanished! 💫',
+          ];
+      return `
+      function initMechanic(ctx) {
+        ${commonArrays}
+        const orbitLabels = ${JSON.stringify(orbitLabels)};
+        const orbitTips = ${JSON.stringify(orbitTips)};
+        let stage = 0;
+        let active = true;
+        let fixed = false;
+        let angle = 0;
+        const initialNoText = ctx.btnNo.querySelector('.btn-no-label').textContent;
+
+        function orbit(e) {
+          if (!active || stage >= 3) return;
+          if (e) e.preventDefault();
+          const rect = ctx.btnNo.getBoundingClientRect();
+          const yesRect = ctx.btnYes.getBoundingClientRect();
+          const noCx = rect.left + rect.width / 2;
+          const noCy = rect.top + rect.height / 2;
+          const yesCx = yesRect.left + yesRect.width / 2;
+          const yesCy = yesRect.top + yesRect.height / 2;
+          if (!fixed) {
+            fixed = true;
+            ctx.btnNo.style.position = 'fixed';
+            ctx.btnNo.style.left = rect.left + 'px';
+            ctx.btnNo.style.top = rect.top + 'px';
+            ctx.btnNo.style.margin = '0';
+            ctx.btnNo.style.zIndex = '60';
+            ctx.btnNo.style.transition = 'left 0.6s cubic-bezier(0.34, 1.2, 0.64, 1), top 0.6s cubic-bezier(0.34, 1.2, 0.64, 1), transform 0.6s ease, opacity 0.3s ease';
+            angle = Math.atan2(noCy - yesCy, noCx - yesCx);
+            void ctx.btnNo.offsetWidth;
+          }
+          stage++;
+          ctx.playPopSound(stage + 2);
+          if (stage < 3) {
+            angle += (Math.PI * 2) / 3;
+            const radius = Math.max(105, Math.min(175, Math.min(window.innerWidth, window.innerHeight) * 0.27));
+            const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+            const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+            const nextCx = yesCx + Math.cos(angle) * radius;
+            const nextCy = yesCy + Math.sin(angle) * radius;
+            const nextLeft = Math.max(8, Math.min(maxLeft, nextCx - rect.width / 2));
+            const nextTop = Math.max(8, Math.min(maxTop, nextCy - rect.height / 2));
+            ctx.btnNo.style.left = Math.round(nextLeft) + 'px';
+            ctx.btnNo.style.top = Math.round(nextTop) + 'px';
+            ctx.btnNo.style.transform = 'rotate(' + (stage * 360) + 'deg) scale(0.9)';
+            ctx.spawnFloatingEmoji(e, stage === 1 ? '🌪️' : '😵‍💫');
+          } else {
+            ctx.btnNo.querySelector('.btn-no-label').textContent = orbitLabels[2];
+            ctx.btnNo.style.transition = 'left 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), top 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.45s ease, opacity 0.35s ease';
+            ctx.btnNo.style.left = Math.round(yesCx - rect.width / 2) + 'px';
+            ctx.btnNo.style.top = Math.round(yesCy - rect.height / 2) + 'px';
+            ctx.btnNo.style.transform = 'rotate(1080deg) scale(0.1)';
+            ctx.btnNo.style.opacity = '0';
+            ctx.btnNo.style.pointerEvents = 'none';
+            ctx.btnYes.style.transition = 'transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1)';
+            ctx.btnYes.style.transform = 'scale(1.25)';
+            ctx.spawnFloatingEmoji(e, '💫');
+          }
+          ctx.btnNo.querySelector('.btn-no-label').textContent = orbitLabels[stage - 1];
+          ctx.subtextHint.textContent = orbitTips[stage - 1];
+          ctx.subtextHint.style.color = 'var(--primary)';
+        }
+
+        ctx.btnNo.addEventListener('click', orbit);
+
+        return {
+          cleanup() {
+            active = false;
+          },
+          reset() {
+            active = true;
+            stage = 0;
+            fixed = false;
+            angle = 0;
+            ctx.btnNo.removeAttribute('style');
+            ctx.btnYes.style.transform = '';
+            ctx.btnYes.style.transition = '';
             ctx.btnNo.querySelector('.btn-no-label').textContent = initialNoText;
             ctx.subtextHint.textContent = hintPhrases[0];
             ctx.subtextHint.style.color = '';

@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import * as QRCode from 'qrcode';
 import {
   Download,
   Edit3,
@@ -230,7 +229,8 @@ export const MyProjectsView: React.FC<MyProjectsViewProps> = ({
       setShareDateLocation(res.project.dateLocation || '');
 
       try {
-        const qr = await QRCode.toDataURL(url, {
+        const QRCodeLib = await import('qrcode');
+        const qr = await QRCodeLib.toDataURL(url, {
           width: 360,
           margin: 1,
           color: { dark: '#590907', light: '#ffffff' },
