@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="LetsDate">
+  <defs>
+    <linearGradient id="bg" x1="72" y1="40" x2="444" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7C1310"/>
+      <stop offset="0.55" stop-color="#590907"/>
+      <stop offset="1" stop-color="#330504"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(168 128) rotate(48) scale(330)">
+      <stop offset="0" stop-color="#E8D2B5" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#E8D2B5" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="heart" x1="140" y1="112" x2="384" y2="404" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFF9F0"/>
+      <stop offset="0.55" stop-color="#F6E6CE"/>
+      <stop offset="1" stop-color="#E0BF97"/>
+    </linearGradient>
+    <linearGradient id="heartShade" x1="312" y1="108" x2="404" y2="356" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#E8C9A4" stop-opacity="0.72"/>
+      <stop offset="1" stop-color="#C9976B" stop-opacity="0.5"/>
+    </linearGradient>
+    <linearGradient id="card" x1="330" y1="306" x2="446" y2="430" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFDF8"/>
+      <stop offset="1" stop-color="#F4E3C9"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="358" y1="112" x2="428" y2="186" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F8E7CA"/>
+      <stop offset="1" stop-color="#D6AD7D"/>
+    </linearGradient>
+    <filter id="softShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#1F0201" flood-opacity="0.35"/>
+    </filter>
+    <filter id="cardShadow" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#1F0201" flood-opacity="0.30"/>
+    </filter>
+    <clipPath id="tileClip"><rect x="24" y="24" width="464" height="464" rx="116"/></clipPath>
+    <clipPath id="cardClip"><rect x="332" y="304" width="108" height="106" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#tileClip)">
+    <rect x="24" y="24" width="464" height="464" fill="url(#bg)"/>
+    <rect x="24" y="24" width="464" height="464" fill="url(#glow)"/>
+    <circle cx="256" cy="252" r="188" stroke="#E8D2B5" stroke-opacity="0.10" stroke-width="2" fill="none"/>
+    <circle cx="256" cy="252" r="224" stroke="#E8D2B5" stroke-opacity="0.07" stroke-width="2" fill="none"/>
+
+    <!-- Heart mark -->
+    <g filter="url(#softShadow)">
+      <path d="M256 398C216 362 108 296 108 198C108 144 148 106 196 106C224 106 246 122 256 142C266 122 288 106 316 106C364 106 404 144 404 198C404 296 296 362 256 398Z" fill="url(#heart)"/>
+      <path d="M256 142C266 122 288 106 316 106C364 106 404 144 404 198C404 296 296 362 256 398V142Z" fill="url(#heartShade)" opacity="0.55"/>
+      <path d="M256 398C216 362 108 296 108 198C108 144 148 106 196 106C224 106 246 122 256 142" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="5" stroke-linecap="round" fill="none"/>
+    </g>
+
+    <!-- Date card badge -->
+    <g transform="rotate(6 386 357)" filter="url(#cardShadow)">
+      <rect x="332" y="304" width="108" height="106" rx="24" fill="url(#card)"/>
+      <g clip-path="url(#cardClip)">
+        <rect x="332" y="304" width="108" height="28" fill="#7C1310"/>
+      </g>
+      <rect x="354" y="294" width="8" height="22" rx="4" fill="#E8D2B5"/>
+      <rect x="410" y="294" width="8" height="22" rx="4" fill="#E8D2B5"/>
+      <path d="M386 394C379 387 362 376 362 362C362 353 368 348 375 348C380 348 384 351 386 355C388 351 392 348 397 348C404 348 410 353 410 362C410 376 393 387 386 394Z" fill="#7C1310"/>
+    </g>
+
+    <!-- Sparkle -->
+    <path d="M392 112L401 140L428 149L401 158L392 186L383 158L356 149L383 140L392 112Z" fill="url(#gold)"/>
+    <circle cx="432" cy="188" r="6" fill="#E8D2B5" opacity="0.85"/>
+    <circle cx="350" cy="92" r="4" fill="#E8D2B5" opacity="0.7"/>
+  </g>
+  <rect x="24" y="24" width="464" height="464" rx="116" fill="none" stroke="#E8D2B5" stroke-opacity="0.22" stroke-width="3"/>
+</svg>

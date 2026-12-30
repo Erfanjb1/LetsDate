@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="LetsDate">
+  <defs>
+    <linearGradient id="bg" x1="8" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7C1310"/>
+      <stop offset="0.55" stop-color="#590907"/>
+      <stop offset="1" stop-color="#330504"/>
+    </linearGradient>
+    <linearGradient id="h" x1="16" y1="14" x2="48" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFF9F0"/>
+      <stop offset="0.6" stop-color="#F3E0C4"/>
+      <stop offset="1" stop-color="#DDBB93"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)"/>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="none" stroke="#E8D2B5" stroke-opacity="0.24" stroke-width="1.2"/>
+  <path d="M32 51C27.2 46.4 15 39.2 15 28.2C15 22.2 19.6 18 24.8 18C28 18 30.4 19.8 32 22.2C33.6 19.8 36 18 39.2 18C44.4 18 49 22.2 49 28.2C49 39.2 36.8 46.4 32 51Z" fill="url(#h)"/>
+  <path d="M32 22.2C33.6 19.8 36 18 39.2 18C44.4 18 49 22.2 49 28.2C49 39.2 36.8 46.4 32 51V22.2Z" fill="#C9976B" fill-opacity="0.28"/>
+  <path d="M50 8L52 14L58 16L52 18L50 24L48 18L42 16L48 14L50 8Z" fill="#F2DDBC"/>
+</svg>

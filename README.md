@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="public/logo-mark.svg" width="104" alt="LetsDate logo" />
+</p>
+
 # LetsDate 💖
 
 ساخت دعوت‌نامه‌های عاشقانه و تعاملی؛ یک دعوت‌نامه خاص بساز، طرف مقابلت را غافلگیر کن و جوابش را بگیر.

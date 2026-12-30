@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Heart } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthView } from './components/AuthView';
 import { Navbar, type ActiveTab } from './components/Navbar';
@@ -104,9 +103,11 @@ const AppShell: React.FC = () => {
     return (
       <div className="min-h-screen flex items-center justify-center bg-sand-50">
         <div className="text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-burgundy text-sand-50 flex items-center justify-center mx-auto animate-pulse shadow-lg">
-            <Heart className="w-6 h-6 fill-sand-50" />
-          </div>
+          <img
+            src="/logo-mark.svg"
+            alt="LetsDate"
+            className="w-14 h-14 rounded-2xl mx-auto animate-pulse shadow-lg"
+          />
           <div className="text-sm font-extrabold text-burgundy">در حال آماده‌سازی LetsDate...</div>
         </div>
       </div>

@@ -85,9 +85,11 @@ export const AuthView: React.FC = () => {
 
         <div className="relative z-10">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-sand text-burgundy flex items-center justify-center shadow-lg">
-              <Heart className="w-5 h-5 fill-burgundy" />
-            </div>
+            <img
+              src="/logo-mark.svg"
+              alt="LetsDate"
+              className="w-12 h-12 rounded-2xl shadow-lg ring-1 ring-sand/30"
+            />
             <div>
               <div className="text-xl font-black tracking-tight">LetsDate</div>
               <div className="text-[11px] text-sand-200/80">دعوت‌نامه‌های عاشقانه تعاملی</div>
@@ -152,9 +154,11 @@ export const AuthView: React.FC = () => {
         <div className="w-full max-w-md">
           {/* Mobile logo */}
           <div className="lg:hidden flex items-center gap-3 mb-7">
-            <div className="w-11 h-11 rounded-2xl bg-burgundy text-sand-50 flex items-center justify-center shadow-md">
-              <Heart className="w-5 h-5 fill-sand-50" />
-            </div>
+            <img
+              src="/logo-mark.svg"
+              alt="LetsDate"
+              className="w-12 h-12 rounded-2xl shadow-md"
+            />
             <div>
               <div className="text-xl font-black text-burgundy">LetsDate</div>
               <div className="text-[11px] text-sage-600">دعوت‌نامه‌های عاشقانه تعاملی</div>

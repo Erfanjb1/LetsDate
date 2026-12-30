@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Heart,
   FolderHeart,
   Users,
   Crown,
@@ -150,9 +149,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => onSelectTab('studio')}
               className="flex items-center gap-2.5 text-right group"
             >
-              <div className="w-9 h-9 rounded-xl bg-sand flex items-center justify-center text-burgundy shadow-sm group-hover:scale-105 transition">
-                <Heart className="w-5 h-5 fill-burgundy" />
-              </div>
+              <img
+                src="/logo-mark.svg"
+                alt="LetsDate"
+                className="w-10 h-10 rounded-xl shadow-md ring-1 ring-sand/30 group-hover:scale-105 transition"
+              />
               <div className="hidden sm:block text-right">
                 <div className="font-black text-base tracking-tight text-sand-50 leading-none">
                   LetsDate
