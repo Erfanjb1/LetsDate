@@ -14,7 +14,6 @@ import {
   Check,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import type { Gender } from '../../shared/types/domain';
 
 const STEPS = [
   {
@@ -40,7 +39,6 @@ export const AuthView: React.FC = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [gender, setGender] = useState<Gender>('male');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +51,7 @@ export const AuthView: React.FC = () => {
       if (mode === 'login') {
         await login(email.trim(), password);
       } else {
-        await register({ name: name.trim(), email: email.trim(), password, gender });
+        await register({ name: name.trim(), email: email.trim(), password });
       }
     } catch (err: any) {
       setError(err?.message || 'خطایی رخ داد. دوباره تلاش کن.');
@@ -230,36 +228,6 @@ export const AuthView: React.FC = () => {
                       </div>
                     </div>
 
-                    <div>
-                      <label className="block text-xs font-bold text-burgundy-800 mb-1.5">
-                        جنسیت
-                      </label>
-                      <div className="grid grid-cols-3 gap-2">
-                        {(
-                          [
-                            { id: 'male', label: 'آقا' },
-                            { id: 'female', label: 'خانم' },
-                            { id: 'other', label: 'سایر' },
-                          ] as const
-                        ).map((g) => (
-                          <button
-                            key={g.id}
-                            type="button"
-                            onClick={() => setGender(g.id)}
-                            className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition ${
-                              gender === g.id
-                                ? 'bg-burgundy text-sand-50 border-burgundy shadow-sm'
-                                : 'bg-sand-50 text-burgundy-900 border-sage/40 hover:bg-sand-100'
-                            }`}
-                          >
-                            {g.label}
-                          </button>
-                        ))}
-                      </div>
-                      <p className="text-[11px] text-sage-600 mt-1.5">
-                        برای اینکه متن دعوت‌نامه مناسب‌تر نوشته شود؛ بعداً هم می‌توانی تغییرش دهی.
-                      </p>
-                    </div>
                   </>
                 )}
 

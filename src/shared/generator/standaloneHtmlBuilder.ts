@@ -2,6 +2,9 @@ import type { InvitationConfig, ThemePalette } from '../types/domain';
 import { getGenderEmoji, getPartnerDefaultEmoji } from '../presets/defaultPresets';
 import { getThemeById } from '../themes/themeRegistry';
 import { buildMechanicScript } from './mechanicStrategies';
+import { IRANSANS_EMBEDDED_FONT_CSS } from '../fonts/iranSansEmbedded';
+import { MUSIC_PRESET_IDS } from '../music/musicLibrary';
+import { isAllowedPhotoPreset } from '../presets/photoLayoutPresets';
 
 function escapeHtml(raw: string): string {
   return String(raw ?? '')
@@ -41,6 +44,25 @@ export function generateStandaloneInvitationHtml(
   const theme = getThemeById(config.themeId, customThemes);
   const isFa = config.language === 'fa';
   const dir = isFa ? 'rtl' : 'ltr';
+  const alignment: 'center' | 'right' | 'left' =
+    config.textAlign === 'right' || config.textAlign === 'left'
+      ? config.textAlign
+      : 'center';
+  const allowedEffects = [
+    'hearts',
+    'petals',
+    'stars',
+    'bubbles',
+    'fireworks',
+    'none',
+    'hearts-stars',
+    'stars-gold',
+    'embers',
+  ];
+  const effectStyle =
+    config.visualEffect && allowedEffects.includes(config.visualEffect)
+      ? config.visualEffect
+      : theme.particleStyle;
   const senderName = config.senderName.trim() || (isFa ? 'من' : 'Me');
   const partnerName = config.partnerName.trim() || (isFa ? 'تو' : 'You');
 
@@ -136,6 +158,54 @@ export function generateStandaloneInvitationHtml(
   const shareSlug = options?.shareSlug || '';
 
   const galleryPhotos = (config.galleryPhotos || []).filter(Boolean).slice(0, 8);
+
+  // Optional custom photo layout (draggable editor output)
+  const layoutPhotos: Array<{ id: string; src: string; alt: string }> = [];
+  if (hasSenderPhoto && config.senderPhotoBase64) {
+    layoutPhotos.push({ id: 'sender', src: config.senderPhotoBase64, alt: senderName });
+  }
+  if (hasPartnerPhoto && config.partnerPhotoBase64) {
+    layoutPhotos.push({ id: 'partner', src: config.partnerPhotoBase64, alt: partnerName });
+  }
+  galleryPhotos.forEach((src, idx) => {
+    layoutPhotos.push({ id: `gallery-${idx}`, src, alt: isFa ? `عکس ${idx + 1}` : `Photo ${idx + 1}` });
+  });
+  let customPhotoStageHtml = '';
+  const layoutItems = config.photoLayout?.items;
+  if (layoutItems && typeof layoutItems === 'object') {
+    const safePreset = isAllowedPhotoPreset(config.photoLayout?.preset)
+      ? (config.photoLayout!.preset as string)
+      : 'classic';
+    const clampNum = (val: unknown, min: number, max: number, fallback: number) => {
+      const n = Number(val);
+      return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+    };
+    const stageItems = layoutPhotos
+      .map((photo, index) => {
+        const item = layoutItems[photo.id];
+        if (!item) return '';
+        const x = clampNum(item.x, 2, 98, 50);
+        const y = clampNum(item.y, 2, 98, 50);
+        const w = clampNum(item.w, 8, 85, 30);
+        const rot = clampNum(item.rot, -180, 180, 0);
+        const z = clampNum(item.z, 1, 99, index + 1);
+        return `<div class="photo-stage-item" style="left:${x}%;top:${y}%;width:${w}%;z-index:${Math.round(
+          z
+        )};transform:translate(-50%,-50%) rotate(${rot}deg)"><img src="${escapeHtml(
+          photo.src
+        )}" alt="${escapeHtml(photo.alt)}" /></div>`;
+      })
+      .filter(Boolean);
+    if (stageItems.length > 0) {
+      customPhotoStageHtml = `
+        <div class="photo-stage shape-${safePreset}" aria-label="${isFa ? 'عکس‌های ما' : 'Our photos'}">
+          ${stageItems.join('\n          ')}
+        </div>
+      `;
+    }
+  }
+  const renderedAvatarSectionHtml = customPhotoStageHtml || avatarSectionHtml;
+
   const albumHtml = galleryPhotos.length
     ? `
         <div class="photo-album">
@@ -152,17 +222,19 @@ export function generateStandaloneInvitationHtml(
       `
     : '';
 
+  const musicPreset =
+    config.musicPreset && MUSIC_PRESET_IDS.includes(config.musicPreset) ? config.musicPreset : '';
   const musicSrc =
     config.musicBase64 && config.musicBase64.trim()
       ? config.musicBase64.trim()
       : config.musicUrl && config.musicUrl.trim()
       ? config.musicUrl.trim()
       : '';
-  const musicHtml = musicSrc
-    ? `
-  <audio id="bgMusic" loop preload="auto" src="${escapeHtml(musicSrc)}"></audio>
-  <button id="musicToggle" class="music-toggle" type="button" aria-label="${isFa ? 'موسیقی پس‌زمینه' : 'Background music'}">🎵</button>`
-    : '';
+  const musicHtml =
+    musicSrc || musicPreset
+      ? `${musicSrc ? `\n  <audio id="bgMusic" loop preload="auto" src="${escapeHtml(musicSrc)}"></audio>` : ''}
+  <button id="musicToggle" class="music-toggle${musicPreset ? ' synth-mode' : ''}" type="button" aria-label="${isFa ? 'موسیقی پس‌زمینه' : 'Background music'}">🎵</button>`
+      : '';
 
   const initialHint = isFa
     ? '(انتخاب با خودته... ولی یه راهنمایی: یکی از دکمه‌ها خیلی جذاب‌تره! 😉)'
@@ -174,10 +246,8 @@ export function generateStandaloneInvitationHtml(
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>${escapeHtml(isFa ? `دعوت‌نامه اختصاصی برای ${partnerName} ✨` : `A Special Question for ${partnerName} ✨`)}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
+    ${IRANSANS_EMBEDDED_FONT_CSS}
     :root {
       --primary: ${theme.primary};
       --primary-hover: ${theme.primaryHover};
@@ -189,8 +259,8 @@ export function generateStandaloneInvitationHtml(
       --card-bg: ${theme.cardBg};
       --card-border: ${theme.cardBorder};
       --card-shadow: ${theme.cardShadow};
-      --font-body: ${isFa ? "'Vazirmatn', Tahoma, system-ui, sans-serif" : "'Outfit', -apple-system, BlinkMacSystemFont, sans-serif"};
-      --font-display: ${isFa ? "'Vazirmatn', Tahoma, sans-serif" : "'Playfair Display', Georgia, serif"};
+      --font-body: 'IRANSans', Tahoma, system-ui, sans-serif;
+      --font-display: 'IRANSans', Tahoma, sans-serif;
       --radius-md: 20px;
       --radius-lg: 32px;
       --radius-full: 9999px;
@@ -405,6 +475,65 @@ export function generateStandaloneInvitationHtml(
       border-radius: var(--radius-full);
       border: 1px solid var(--surface-border);
     }
+
+    /* CUSTOM DRAG & DROP PHOTO LAYOUT STAGE */
+    .photo-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      margin: 6px auto 24px;
+      border-radius: 24px;
+      overflow: hidden;
+      background: ${theme.isDark ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.28)'};
+      border: 1px solid var(--surface-border);
+    }
+    .photo-stage-item {
+      position: absolute;
+      aspect-ratio: 4 / 5;
+      overflow: hidden;
+      border-radius: 16px;
+      border: 3px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.22);
+      background: #fff;
+    }
+    .photo-stage-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      border-radius: 12px;
+    }
+    .photo-stage.shape-polaroid .photo-stage-item {
+      aspect-ratio: 4 / 5;
+      border-radius: 6px;
+      border: none;
+      padding: 5px 5px 18px;
+      background: #ffffff;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
+    }
+    .photo-stage.shape-polaroid .photo-stage-item img { border-radius: 3px; }
+    .photo-stage.shape-circles .photo-stage-item {
+      aspect-ratio: 1 / 1;
+      border-radius: 9999px;
+      border: 4px solid rgba(255, 255, 255, 0.95);
+    }
+    .photo-stage.shape-circles .photo-stage-item img { border-radius: 9999px; }
+    .photo-stage.shape-collage .photo-stage-item {
+      border-radius: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.9);
+    }
+
+    /* TEXT ALIGNMENT OPTIONS */
+    .proposal-card.align-right { text-align: right; }
+    .proposal-card.align-left { text-align: left; }
+    .proposal-card.align-right .proposal-desc,
+    .proposal-card.align-left .proposal-desc { margin-left: 0; margin-right: 0; }
+    .proposal-card.align-right .pill-badge,
+    .proposal-card.align-left .pill-badge { margin-left: 0; margin-right: 0; }
+    .proposal-card.align-right .button-group-container,
+    .proposal-card.align-left .button-group-container { justify-content: flex-start; }
+    .proposal-card.align-right .cute-perks,
+    .proposal-card.align-left .cute-perks { justify-content: flex-start; }
 
     .beating-heart-badge {
       width: 44px;
@@ -889,7 +1018,7 @@ export function generateStandaloneInvitationHtml(
   <button id="soundToggle" class="sound-toggle" type="button" aria-label="Sound">🔊</button>${musicHtml}
 
   <main class="card-wrapper">
-    <div class="proposal-card">
+    <div class="proposal-card align-${alignment}">
       <!-- 1. INITIAL PROPOSAL VIEW -->
       <div id="proposalState" class="step-view active">
         <div class="pill-badge">
@@ -898,7 +1027,7 @@ export function generateStandaloneInvitationHtml(
           <span>✨</span>
         </div>
 
-        ${avatarSectionHtml}
+        ${renderedAvatarSectionHtml}
 
         <h1 class="proposal-headline">${headlineHtml}</h1>
         <p class="proposal-desc">${descHtml}</p>
@@ -990,7 +1119,8 @@ export function generateStandaloneInvitationHtml(
       const SENDER_NAME = ${JSON.stringify(senderName)};
       const PARTNER_NAME = ${JSON.stringify(partnerName)};
       const PARTICLE_HUE = ${theme.particleHue};
-      const PARTICLE_STYLE = ${JSON.stringify(theme.particleStyle)};
+      const PARTICLE_STYLE = ${JSON.stringify(effectStyle)};
+      const MUSIC_PRESET = ${JSON.stringify(musicPreset)};
       const SHARE_SLUG = ${JSON.stringify(shareSlug)};
       let shareResponseSent = false;
 
@@ -1076,36 +1206,151 @@ export function generateStandaloneInvitationHtml(
         });
       }
 
-      // Optional background music (starts after the first user interaction)
+      // Optional background music / synth library (starts after first user interaction)
       const bgMusic = document.getElementById('bgMusic');
       const musicToggle = document.getElementById('musicToggle');
-      if (bgMusic && musicToggle) {
-        bgMusic.volume = 0.5;
-        const tryPlayMusic = () => {
-          if (!bgMusic.paused) return;
-          const promise = bgMusic.play();
-          if (promise && promise.catch) promise.catch(function () {});
-        };
-        const onFirstMusicGesture = (e) => {
-          if (e && e.target && e.target.closest && e.target.closest('#musicToggle')) return;
-          tryPlayMusic();
-          document.removeEventListener('pointerdown', onFirstMusicGesture);
-          document.removeEventListener('touchstart', onFirstMusicGesture);
-        };
-        document.addEventListener('pointerdown', onFirstMusicGesture);
-        document.addEventListener('touchstart', onFirstMusicGesture, { passive: true });
-        musicToggle.addEventListener('click', () => {
-          if (bgMusic.paused) tryPlayMusic();
-          else bgMusic.pause();
-        });
-        bgMusic.addEventListener('play', () => {
-          musicToggle.textContent = '⏸';
-          musicToggle.classList.add('playing');
-        });
-        bgMusic.addEventListener('pause', () => {
-          musicToggle.textContent = '🎵';
-          musicToggle.classList.remove('playing');
-        });
+      const SYNTH_PRESETS = {
+        'romantic-piano': { stepMs: 330, wave: 'triangle', vol: 0.11, notes: [60,64,67,72,69,67,64,60,62,65,69,74,71,69,65,62], bass: [48,45,50,43] },
+        'romantic-guitar': { stepMs: 360, wave: 'sawtooth', filter: 1400, vol: 0.07, notes: [55,59,62,67,64,62,59,55,57,60,64,69,66,64,60,57], bass: [43,40,45,38] },
+        'music-box': { stepMs: 240, wave: 'sine', vol: 0.1, notes: [76,79,84,79,76,72,74,76,79,84,88,84,79,76,74,72] },
+        'dreamy-pad': { stepMs: 620, wave: 'sine', pad: true, vol: 0.09, notes: [60,67,64,72,60,67,64,71], bass: [36,41,38,43] },
+        'lofi-rain': { stepMs: 460, wave: 'triangle', rain: true, vol: 0.09, notes: [57,64,60,67,57,62,64,60], bass: [33,36,38,35] },
+        'playful-bells': { stepMs: 200, wave: 'sine', vol: 0.085, notes: [72,76,79,84,79,76,72,74,76,79,83,88,84,79,76,72] }
+      };
+      if (musicToggle && (bgMusic || MUSIC_PRESET)) {
+        if (bgMusic) {
+          bgMusic.volume = 0.5;
+          const tryPlayMusic = () => {
+            if (!bgMusic.paused) return;
+            const promise = bgMusic.play();
+            if (promise && promise.catch) promise.catch(function () {});
+          };
+          const onFirstMusicGesture = (e) => {
+            if (e && e.target && e.target.closest && e.target.closest('#musicToggle')) return;
+            tryPlayMusic();
+            document.removeEventListener('pointerdown', onFirstMusicGesture);
+            document.removeEventListener('touchstart', onFirstMusicGesture);
+          };
+          document.addEventListener('pointerdown', onFirstMusicGesture);
+          document.addEventListener('touchstart', onFirstMusicGesture, { passive: true });
+          musicToggle.addEventListener('click', () => {
+            if (bgMusic.paused) tryPlayMusic();
+            else bgMusic.pause();
+          });
+          bgMusic.addEventListener('play', () => {
+            musicToggle.textContent = '⏸';
+            musicToggle.classList.add('playing');
+          });
+          bgMusic.addEventListener('pause', () => {
+            musicToggle.textContent = '🎵';
+            musicToggle.classList.remove('playing');
+          });
+        } else if (MUSIC_PRESET && SYNTH_PRESETS[MUSIC_PRESET]) {
+          let synthCtx = null;
+          let synthMaster = null;
+          let synthTimer = null;
+          let synthStep = 0;
+          let synthPlaying = false;
+          let rainNode = null;
+          const preset = SYNTH_PRESETS[MUSIC_PRESET];
+          const midiToFreq = (m) => 440 * Math.pow(2, (m - 69) / 12);
+          const ensureSynth = () => {
+            if (synthCtx) return true;
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return false;
+            synthCtx = new AC();
+            synthMaster = synthCtx.createGain();
+            synthMaster.gain.value = 1;
+            synthMaster.connect(synthCtx.destination);
+            return true;
+          };
+          const tone = (freq, when, dur, wave, gainValue, useFilter) => {
+            if (!synthCtx) return;
+            const osc = synthCtx.createOscillator();
+            const g = synthCtx.createGain();
+            osc.type = wave || 'sine';
+            osc.frequency.setValueAtTime(freq, when);
+            g.gain.setValueAtTime(0.0001, when);
+            g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainValue), when + 0.04);
+            g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+            if (useFilter) {
+              const filter = synthCtx.createBiquadFilter();
+              filter.type = 'lowpass';
+              filter.frequency.value = useFilter;
+              osc.connect(filter);
+              filter.connect(g);
+            } else {
+              osc.connect(g);
+            }
+            g.connect(synthMaster);
+            osc.start(when);
+            osc.stop(when + dur + 0.05);
+          };
+          const scheduleSynthStep = () => {
+            if (!synthCtx || !synthPlaying) return;
+            const t = synthCtx.currentTime + 0.06;
+            const note = preset.notes[synthStep % preset.notes.length];
+            const stepSec = preset.stepMs / 1000;
+            tone(midiToFreq(note), t, stepSec * 1.9, preset.wave, preset.vol, preset.filter || 0);
+            if (preset.pad) tone(midiToFreq(note - 12), t, stepSec * 2.9, 'sine', preset.vol * 0.65, 0);
+            if (preset.bass && preset.bass.length && synthStep % 4 === 0) {
+              const bassNote = preset.bass[Math.floor(synthStep / 4) % preset.bass.length];
+              tone(midiToFreq(bassNote), t, stepSec * 4.4, 'sine', preset.vol * 1.25, 0);
+            }
+            if (preset.rain && !rainNode) {
+              const bufferSize = Math.floor(synthCtx.sampleRate * 2);
+              const buffer = synthCtx.createBuffer(1, bufferSize, synthCtx.sampleRate);
+              const data = buffer.getChannelData(0);
+              for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.24;
+              const src = synthCtx.createBufferSource();
+              src.buffer = buffer;
+              src.loop = true;
+              const flt = synthCtx.createBiquadFilter();
+              flt.type = 'lowpass';
+              flt.frequency.value = 1100;
+              const rg = synthCtx.createGain();
+              rg.gain.value = 0.032;
+              src.connect(flt);
+              flt.connect(rg);
+              rg.connect(synthMaster);
+              src.start();
+              rainNode = rg;
+            }
+            synthStep++;
+          };
+          const startSynth = () => {
+            if (!ensureSynth()) return;
+            if (synthCtx.state === 'suspended') synthCtx.resume();
+            if (synthPlaying) return;
+            synthPlaying = true;
+            if (preset.rain && rainNode) rainNode.gain.value = 0.032;
+            scheduleSynthStep();
+            synthTimer = setInterval(scheduleSynthStep, preset.stepMs);
+            musicToggle.classList.add('playing');
+            musicToggle.textContent = '⏸';
+          };
+          const stopSynth = () => {
+            synthPlaying = false;
+            if (synthTimer) clearInterval(synthTimer);
+            synthTimer = null;
+            if (synthCtx && synthCtx.state === 'running') synthCtx.suspend();
+            if (preset.rain && rainNode) rainNode.gain.value = 0.0001;
+            musicToggle.classList.remove('playing');
+            musicToggle.textContent = '🎵';
+          };
+          const onFirstSynthGesture = (e) => {
+            if (e && e.target && e.target.closest && e.target.closest('#musicToggle')) return;
+            startSynth();
+            document.removeEventListener('pointerdown', onFirstSynthGesture);
+            document.removeEventListener('touchstart', onFirstSynthGesture);
+          };
+          document.addEventListener('pointerdown', onFirstSynthGesture);
+          document.addEventListener('touchstart', onFirstSynthGesture, { passive: true });
+          musicToggle.addEventListener('click', () => {
+            if (synthPlaying) stopSynth();
+            else startSynth();
+          });
+        }
       }
 
       function spawnFloatingEmoji(e, emoji) {
@@ -1422,7 +1667,7 @@ export function generateStandaloneInvitationHtml(
         showView(proposalState);
       });
 
-      // Ambient Background Particle Canvas
+      // Ambient Background Visual Effects
       const pCanvas = document.getElementById('particle-canvas');
       const pCtx = pCanvas.getContext('2d');
       let pw = 0, ph = 0;
@@ -1433,60 +1678,146 @@ export function generateStandaloneInvitationHtml(
       window.addEventListener('resize', resizeParticles);
       resizeParticles();
 
-      const particles = Array.from({ length: 30 }, () => ({
-        x: Math.random() * pw,
-        y: Math.random() * ph,
-        size: Math.random() * 10 + 5,
-        vy: Math.random() * 0.65 + 0.3,
-        vx: (Math.random() - 0.5) * 0.4,
-        op: Math.random() * 0.42 + 0.2,
-        rot: Math.random() * Math.PI * 2,
-        vRot: (Math.random() - 0.5) * 0.02,
-        alt: Math.random() > 0.45,
-      }));
-
-      function drawParticles() {
-        pCtx.clearRect(0, 0, pw, ph);
-        particles.forEach((p) => {
-          p.y -= p.vy;
-          p.x += Math.sin(p.y * 0.012) * 0.4 + p.vx;
-          p.rot += p.vRot;
-          if (p.y < -25) { p.y = ph + 25; p.x = Math.random() * pw; }
-          pCtx.save();
-          pCtx.translate(p.x, p.y);
-          pCtx.rotate(p.rot);
-          pCtx.globalAlpha = p.op;
-          pCtx.fillStyle = 'hsl(' + PARTICLE_HUE + ', 85%, 74%)';
-
-          if (PARTICLE_STYLE === 'bubbles') {
-            pCtx.beginPath();
-            pCtx.arc(0, 0, p.size * 0.55, 0, Math.PI * 2);
-            pCtx.strokeStyle = 'hsl(' + PARTICLE_HUE + ', 85%, 72%)';
-            pCtx.lineWidth = 1.5;
-            pCtx.stroke();
-          } else if (p.alt && PARTICLE_STYLE !== 'stars-gold') {
-            const s = p.size;
-            const tc = s * 0.3;
-            pCtx.beginPath();
-            pCtx.moveTo(0, tc);
-            pCtx.bezierCurveTo(-s / 2, -tc, -s, tc / 3, 0, s);
-            pCtx.bezierCurveTo(s, tc / 3, s / 2, -tc, 0, tc);
-            pCtx.closePath();
-            pCtx.fill();
-          } else {
-            pCtx.beginPath();
-            for (let i = 0; i < 4; i++) {
-              pCtx.lineTo(Math.cos((i * Math.PI) / 2) * p.size * 0.75, Math.sin((i * Math.PI) / 2) * p.size * 0.75);
-              pCtx.lineTo(Math.cos((i * Math.PI) / 2 + Math.PI / 4) * p.size * 0.22, Math.sin((i * Math.PI) / 2 + Math.PI / 4) * p.size * 0.22);
-            }
-            pCtx.closePath();
-            pCtx.fill();
-          }
-          pCtx.restore();
-        });
-        requestAnimationFrame(drawParticles);
+      const EFFECT_STYLE = PARTICLE_STYLE;
+      function drawHeartShape(ctx, size) {
+        const s = size;
+        const tc = s * 0.3;
+        ctx.beginPath();
+        ctx.moveTo(0, tc);
+        ctx.bezierCurveTo(-s / 2, -tc, -s, tc / 3, 0, s);
+        ctx.bezierCurveTo(s, tc / 3, s / 2, -tc, 0, tc);
+        ctx.closePath();
+        ctx.fill();
       }
-      drawParticles();
+      function drawStarShape(ctx, size) {
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+          ctx.lineTo(Math.cos((i * Math.PI) / 2) * size * 0.78, Math.sin((i * Math.PI) / 2) * size * 0.78);
+          ctx.lineTo(Math.cos((i * Math.PI) / 2 + Math.PI / 4) * size * 0.24, Math.sin((i * Math.PI) / 2 + Math.PI / 4) * size * 0.24);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+      function drawPetalShape(ctx, size) {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, size * 0.42, size * 0.82, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (EFFECT_STYLE === 'fireworks') {
+        const bursts = [];
+        let lastBurstAt = 0;
+        const fireworkHues = [PARTICLE_HUE, PARTICLE_HUE + 35, 330, 45, 270];
+        function spawnBurst() {
+          const x = pw * (0.12 + Math.random() * 0.76);
+          const y = ph * (0.12 + Math.random() * 0.5);
+          const hue = fireworkHues[Math.floor(Math.random() * fireworkHues.length)];
+          const count = 34 + Math.floor(Math.random() * 18);
+          for (let i = 0; i < count; i++) {
+            const angle = (Math.PI * 2 * i) / count + Math.random() * 0.12;
+            const speed = 1.4 + Math.random() * 3.4;
+            bursts.push({
+              x: x,
+              y: y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              life: 1,
+              decay: 0.012 + Math.random() * 0.008,
+              size: 1.6 + Math.random() * 2.2,
+              color: 'hsl(' + (hue + Math.random() * 40) + ', 92%, ' + (60 + Math.random() * 18) + '%)',
+            });
+          }
+        }
+        function drawFireworks(now) {
+          pCtx.clearRect(0, 0, pw, ph);
+          if (now - lastBurstAt > 900) {
+            spawnBurst();
+            lastBurstAt = now;
+          }
+          for (let i = bursts.length - 1; i >= 0; i--) {
+            const b = bursts[i];
+            b.x += b.vx;
+            b.y += b.vy;
+            b.vy += 0.035;
+            b.vx *= 0.985;
+            b.vy *= 0.985;
+            b.life -= b.decay;
+            if (b.life <= 0) {
+              bursts.splice(i, 1);
+              continue;
+            }
+            pCtx.save();
+            pCtx.globalAlpha = Math.max(0, b.life);
+            pCtx.fillStyle = b.color;
+            pCtx.beginPath();
+            pCtx.arc(b.x, b.y, b.size, 0, Math.PI * 2);
+            pCtx.fill();
+            pCtx.restore();
+          }
+          requestAnimationFrame(drawFireworks);
+        }
+        spawnBurst();
+        requestAnimationFrame(drawFireworks);
+      } else if (EFFECT_STYLE !== 'none') {
+        const particleCount = EFFECT_STYLE === 'bubbles' ? 24 : 30;
+        const particles = Array.from({ length: particleCount }, () => ({
+          x: Math.random() * pw,
+          y: Math.random() * ph,
+          size: Math.random() * 10 + 5,
+          vy: Math.random() * 0.65 + 0.3,
+          vx: (Math.random() - 0.5) * 0.4,
+          op: Math.random() * 0.42 + 0.2,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.02,
+          alt: Math.random() > 0.45,
+        }));
+
+        function drawParticles() {
+          pCtx.clearRect(0, 0, pw, ph);
+          particles.forEach((p) => {
+            p.y -= p.vy;
+            p.x += Math.sin(p.y * 0.012) * 0.4 + p.vx;
+            p.rot += p.vRot;
+            if (p.y < -25) { p.y = ph + 25; p.x = Math.random() * pw; }
+            pCtx.save();
+            pCtx.translate(p.x, p.y);
+            pCtx.rotate(p.rot);
+            pCtx.globalAlpha = p.op;
+            const hue = PARTICLE_HUE;
+            if (EFFECT_STYLE === 'bubbles') {
+              pCtx.beginPath();
+              pCtx.arc(0, 0, p.size * 0.55, 0, Math.PI * 2);
+              pCtx.strokeStyle = 'hsl(' + hue + ', 85%, 78%)';
+              pCtx.lineWidth = 1.5;
+              pCtx.stroke();
+            } else if (EFFECT_STYLE === 'hearts') {
+              pCtx.fillStyle = 'hsl(' + hue + ', 85%, 72%)';
+              drawHeartShape(pCtx, p.size);
+            } else if (EFFECT_STYLE === 'petals') {
+              pCtx.fillStyle = 'hsl(338, 82%, 78%)';
+              drawPetalShape(pCtx, p.size);
+            } else if (EFFECT_STYLE === 'stars' || EFFECT_STYLE === 'stars-gold') {
+              pCtx.fillStyle = EFFECT_STYLE === 'stars-gold' ? 'hsl(44, 92%, 68%)' : 'hsl(' + hue + ', 88%, 76%)';
+              drawStarShape(pCtx, p.size);
+            } else if (EFFECT_STYLE === 'embers') {
+              pCtx.fillStyle = 'hsl(24, 92%, 64%)';
+              pCtx.beginPath();
+              pCtx.arc(0, 0, p.size * 0.28, 0, Math.PI * 2);
+              pCtx.fill();
+            } else if (EFFECT_STYLE === 'hearts-stars') {
+              pCtx.fillStyle = 'hsl(' + hue + ', 85%, 74%)';
+              if (p.alt) drawHeartShape(pCtx, p.size);
+              else drawStarShape(pCtx, p.size);
+            } else {
+              pCtx.fillStyle = 'hsl(' + hue + ', 85%, 74%)';
+              drawStarShape(pCtx, p.size);
+            }
+            pCtx.restore();
+          });
+          requestAnimationFrame(drawParticles);
+        }
+        drawParticles();
+      }
     })();
   </script>
 </body>

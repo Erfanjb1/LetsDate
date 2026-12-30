@@ -37,7 +37,7 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['Vazirmatn', 'Tahoma', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['IRANSans', 'Tahoma', 'system-ui', '-apple-system', 'sans-serif'],
       },
     },
   },

@@ -22,12 +22,11 @@ import {
   Heart,
 } from 'lucide-react';
 import type {
-  Gender,
   InvitationConfig,
   InvitationProjectDTO,
+  PhotoLayoutConfig,
   PostYesQuestion,
   QuestionType,
-  TemplateLanguage,
 } from '../../shared/types/domain';
 import {
   createDefaultInvitationConfig,
@@ -35,10 +34,15 @@ import {
 } from '../../shared/presets/defaultPresets';
 import { BUTTON_MECHANICS } from '../../shared/generator/mechanicStrategies';
 import { generateStandaloneInvitationHtml } from '../../shared/generator/standaloneHtmlBuilder';
+import { HEADLINE_PRESETS } from '../../shared/presets/headlinePresets';
+import { MUSIC_MOODS, MUSIC_PRESETS } from '../../shared/music/musicLibrary';
+import { VISUAL_EFFECTS } from '../../shared/presets/visualEffects';
 import {
-  OCCASION_TEMPLATES,
-  applyOccasionTemplate,
-} from '../../shared/presets/occasionTemplates';
+  PHOTO_LAYOUT_PRESETS,
+  getConfigPhotos,
+  syncPhotoLayout,
+} from '../../shared/presets/photoLayoutPresets';
+import { PhotoLayoutEditor } from './PhotoLayoutEditor';
 import { useAuth } from '../context/AuthContext';
 import {
   apiClient,
@@ -98,6 +102,9 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
   const [copyAccordionOpen, setCopyAccordionOpen] = useState(false);
   const [presetModalOpen, setPresetModalOpen] = useState(false);
   const [themeFilter, setThemeFilter] = useState('all');
+  const [layoutEditorOpen, setLayoutEditorOpen] = useState(false);
+  const [musicTab, setMusicTab] = useState<'library' | 'custom'>('library');
+  const [musicMood, setMusicMood] = useState('all');
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -123,34 +130,13 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
     onChangeConfig({ ...config, [key]: value });
   };
 
-  const handleLanguageSwitch = (lang: TemplateLanguage) => {
-    if (lang === config.language) return;
-    const freshDefaults = createDefaultInvitationConfig(
-      lang,
-      config.senderGender,
-      config.senderName,
-      config.partnerName
-    );
-    onChangeConfig({
-      ...freshDefaults,
-      senderPhotoBase64: config.senderPhotoBase64,
-      partnerPhotoBase64: config.partnerPhotoBase64,
-      galleryPhotos: config.galleryPhotos || [],
-      musicUrl: config.musicUrl || null,
-      musicBase64: config.musicBase64 || null,
-      musicName: config.musicName || null,
-      noPhotoFallback: config.noPhotoFallback,
-      themeId: config.themeId,
-      mechanic: config.mechanic,
-      occasion: null,
-    });
-  };
-
-  const handleOccasionSelect = (templateId: string) => {
-    const next = applyOccasionTemplate(templateId, config);
-    onChangeConfig(next);
-    const tpl = OCCASION_TEMPLATES.find((t) => t.id === templateId);
-    showNotice('ok', `قالب «${tpl?.titleFa || ''}» اعمال شد؛ حالا می‌توانی همه‌چیز را دلخواه تغییر دهی.`);
+  const syncLayoutInto = (next: InvitationConfig): InvitationConfig => {
+    if (!next.photoLayout) return next;
+    const photoIds = getConfigPhotos(next).map((p) => p.id);
+    return {
+      ...next,
+      photoLayout: syncPhotoLayout(next.photoLayout, photoIds),
+    };
   };
 
   const handleGalleryUpload = async (files: FileList | null) => {
@@ -164,7 +150,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
     const selected = Array.from(files).slice(0, remaining);
     try {
       const prepared = await Promise.all(selected.map((file) => compressImageFileToBase64(file, 900)));
-      updateField('galleryPhotos', [...current, ...prepared]);
+      onChangeConfig(syncLayoutInto({ ...config, galleryPhotos: [...current, ...prepared] }));
       showNotice(
         'ok',
         selected.length < files.length
@@ -179,8 +165,25 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
   };
 
   const removeGalleryPhoto = (index: number) => {
-    const next = (config.galleryPhotos || []).filter((_, i) => i !== index);
-    updateField('galleryPhotos', next);
+    const nextGallery = (config.galleryPhotos || []).filter((_, i) => i !== index);
+    onChangeConfig(syncLayoutInto({ ...config, galleryPhotos: nextGallery }));
+  };
+
+  const handleLayoutChange = (layout: PhotoLayoutConfig) => {
+    onChangeConfig({ ...config, photoLayout: layout });
+  };
+
+  const openLayoutEditor = () => {
+    const photos = getConfigPhotos(config);
+    if (photos.length === 0) {
+      showNotice('err', 'برای چیدن عکس‌ها اول حداقل یک عکس اضافه کن.');
+      return;
+    }
+    if (!config.photoLayout) {
+      const layout = syncPhotoLayout(null, photos.map((p) => p.id), 'classic');
+      onChangeConfig({ ...config, photoLayout: layout });
+    }
+    setLayoutEditorOpen(true);
   };
 
   const handleMusicUpload = (file?: File) => {
@@ -201,6 +204,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
         musicBase64: String(reader.result),
         musicName: file.name,
         musicUrl: '',
+        musicPreset: null,
       });
       showNotice('ok', 'موسیقی پس‌زمینه اضافه شد.');
     };
@@ -215,7 +219,20 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
       musicUrl: value,
       musicBase64: trimmed ? null : config.musicBase64,
       musicName: trimmed ? null : config.musicName,
+      musicPreset: trimmed ? null : config.musicPreset,
     });
+  };
+
+  const selectMusicPreset = (presetId: string) => {
+    const same = config.musicPreset === presetId;
+    onChangeConfig({
+      ...config,
+      musicPreset: same ? null : presetId,
+      musicBase64: null,
+      musicUrl: '',
+      musicName: null,
+    });
+    showNotice('ok', same ? 'موسیقی حذف شد.' : 'موسیقی انتخابی اضافه شد؛ در پیش‌نمایش پخش می‌شود.');
   };
 
   const removeMusic = () => {
@@ -224,6 +241,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
       musicUrl: '',
       musicBase64: null,
       musicName: null,
+      musicPreset: null,
     });
   };
 
@@ -234,11 +252,15 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
     if (!file) return;
     try {
       const base64 = await compressImageFileToBase64(file, 640);
-      updateField(target, base64);
+      onChangeConfig(syncLayoutInto({ ...config, [target]: base64 }));
       showNotice('ok', 'عکس انتخاب و آماده شد.');
     } catch (err: any) {
       showNotice('err', err?.message || 'خطا در پردازش عکس');
     }
+  };
+
+  const handleRemovePhoto = (target: 'senderPhotoBase64' | 'partnerPhotoBase64') => {
+    onChangeConfig(syncLayoutInto({ ...config, [target]: null }));
   };
 
   // Questions Management
@@ -352,8 +374,8 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
   };
 
   const stepTabs: Array<{ id: BuilderStep; label: string; icon: React.ReactNode }> = [
-    { id: 1, label: '۱. مشخصات', icon: <User className="w-4 h-4" /> },
-    { id: 2, label: '۲. تم', icon: <Palette className="w-4 h-4" /> },
+    { id: 1, label: '۱. متن و عکس', icon: <User className="w-4 h-4" /> },
+    { id: 2, label: '۲. تم و افکت', icon: <Palette className="w-4 h-4" /> },
     { id: 3, label: '۳. دکمه «نه»', icon: <Wand2 className="w-4 h-4" /> },
     {
       id: 4,
@@ -362,11 +384,20 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
     },
   ];
 
-  const matchingPresets = presets.filter((p) => p.language === config.language);
-  const otherPresets = presets.filter((p) => p.language !== config.language);
+  const matchingPresets = presets.filter((p) => p.language === 'fa');
   const filteredThemes = themes.filter(
     (t) => themeFilter === 'all' || THEME_CATEGORY[t.id] === themeFilter
   );
+  const filteredMusic = MUSIC_PRESETS.filter(
+    (p) => musicMood === 'all' || p.mood === musicMood
+  );
+  const currentTheme = themes.find((t) => t.id === config.themeId) || themes[0];
+  const layoutPreset = PHOTO_LAYOUT_PRESETS.find((p) => p.id === config.photoLayout?.preset);
+  const hasAnyPhoto = Boolean(
+    config.senderPhotoBase64 || config.partnerPhotoBase64 || (config.galleryPhotos || []).length
+  );
+  const selectedMusic =
+    MUSIC_PRESETS.find((p) => p.id === config.musicPreset) || null;
 
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6">
@@ -455,143 +486,133 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
           </div>
 
           <div className="p-5 sm:p-7">
-            {/* STEP 1: GENDER, NAMES & OPTIONAL PHOTOS */}
+            {/* STEP 1: TEXT, NAMES & PHOTOS */}
             {step === 1 && (
-              <div className="space-y-6">
+              <div className="space-y-5">
                 <div>
                   <div className="text-[11px] font-bold text-burgundy/70 mb-1">مرحله ۱ از ۴</div>
-                  <h2 className="text-lg font-black text-burgundy mb-1">مشخصات و عکس‌ها</h2>
+                  <h2 className="text-lg font-black text-burgundy mb-1">متن، نام‌ها و عکس‌ها</h2>
                   <p className="text-xs text-sage-600 leading-relaxed">
-                    نام‌ها را وارد کن و اگر دوست داشتی عکس اضافه کن؛ همه‌چیز را همین‌جا در
-                    پیش‌نمایش می‌بینی.
+                    متن دعوت‌نامه را انتخاب یا خودت بنویس، نام‌ها را وارد کن و اگر دوست داشتی عکس
+                    اضافه کن.
                   </p>
                 </div>
 
-                {/* Occasion templates */}
+                {/* Names */}
                 <div className="p-4 rounded-2xl bg-sand-50 border border-sand-200">
-                  <div className="mb-3">
-                    <h3 className="text-sm font-extrabold text-burgundy flex items-center gap-1.5">
-                      <Sparkles className="w-4 h-4" />
-                      <span>شروع سریع با یک قالب آماده</span>
-                    </h3>
-                    <p className="text-[11px] text-sage-600 mt-1">
-                      یکی را انتخاب کن تا متن‌ها، تم و سوال‌هایش اعمال شود؛ بعد می‌توانی همه را
-                      ویرایش کنی.
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-extrabold text-burgundy mb-1.5">
+                        نام شما (دعوت‌کننده)
+                      </label>
+                      <input
+                        type="text"
+                        value={config.senderName}
+                        onChange={(e) => updateField('senderName', e.target.value)}
+                        placeholder="مثلاً: امین"
+                        className="w-full px-4 py-3 rounded-xl bg-white border border-sage/40 focus:border-burgundy text-sm font-bold outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-extrabold text-burgundy mb-1.5">
+                        نام طرف مقابل
+                      </label>
+                      <input
+                        type="text"
+                        value={config.partnerName}
+                        onChange={(e) => updateField('partnerName', e.target.value)}
+                        placeholder="مثلاً: سارا"
+                        className="w-full px-4 py-3 rounded-xl bg-white border border-sage/40 focus:border-burgundy text-sm font-bold outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Top text */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-sand-50 border border-sand-200 space-y-4">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-burgundy">متن بالای دعوت‌نامه</h3>
+                    <p className="text-[11px] text-sage-600 mt-1 leading-relaxed">
+                      یکی از متن‌های آماده را انتخاب کن یا متن دلخواه خودت را بنویس. برای درج نام
+                      طرف مقابل از{' '}
+                      <span dir="ltr" className="font-mono font-bold">
+                        {'{partner}'}
+                      </span>{' '}
+                      استفاده کن.
                     </p>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-                    {OCCASION_TEMPLATES.map((tpl) => {
-                      const selected = config.occasion === tpl.id;
+                  <div className="flex flex-wrap gap-2">
+                    {HEADLINE_PRESETS.map((preset) => {
+                      const selected = config.headline === preset.template;
                       return (
                         <button
-                          key={tpl.id}
+                          key={preset.id}
                           type="button"
-                          onClick={() => handleOccasionSelect(tpl.id)}
-                          className={`text-right p-3 rounded-2xl border-2 transition ${
+                          onClick={() => updateField('headline', preset.template)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-[11px] font-bold transition ${
                             selected
-                              ? 'border-burgundy bg-white shadow-sm'
-                              : 'border-sand-200 bg-white/70 hover:border-sage'
+                              ? 'bg-burgundy text-sand-50 border-burgundy shadow-sm'
+                              : 'bg-white text-burgundy-900 border-sand-300 hover:bg-sand-100'
                           }`}
                         >
-                          <div className="text-xl mb-1">{tpl.emoji}</div>
-                          <div className="text-xs font-extrabold text-burgundy-900">
-                            {tpl.titleFa}
-                          </div>
-                          <div className="text-[10px] text-sage-600 leading-relaxed mt-0.5">
-                            {tpl.subtitleFa}
-                          </div>
+                          <span>{preset.emoji}</span>
+                          <span>{preset.label}</span>
                         </button>
                       );
                     })}
                   </div>
-                </div>
-
-                {/* Gender & Output Language */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-sand-50 border border-sand-200">
                   <div>
-                    <label className="block text-xs font-extrabold text-burgundy mb-2">
-                      جنسیت شما
+                    <label className="block text-[11px] font-bold text-burgundy-800 mb-1.5">
+                      متن دلخواه تو
                     </label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(
-                        [
-                          { id: 'male', label: 'آقا 🙋‍♂️' },
-                          { id: 'female', label: 'خانم 🙋‍♀️' },
-                          { id: 'other', label: 'سایر ✨' },
-                        ] as const
-                      ).map((g) => (
-                        <button
-                          key={g.id}
-                          type="button"
-                          onClick={() => updateField('senderGender', g.id)}
-                          className={`py-2.5 rounded-xl text-xs font-bold border transition ${
-                            config.senderGender === g.id
-                              ? 'bg-burgundy text-sand-50 border-burgundy shadow-sm'
-                              : 'bg-white text-burgundy-900 border-sage/40 hover:bg-sand-100'
-                          }`}
-                        >
-                          {g.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-extrabold text-burgundy mb-2">
-                      زبان دعوت‌نامه
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleLanguageSwitch('fa')}
-                        className={`py-2.5 rounded-xl text-xs font-bold border transition ${
-                          config.language === 'fa'
-                            ? 'bg-burgundy text-sand-50 border-burgundy shadow-sm'
-                            : 'bg-white text-burgundy-900 border-sage/40 hover:bg-sand-100'
-                        }`}
-                      >
-                        فارسی
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleLanguageSwitch('en')}
-                        className={`py-2.5 rounded-xl text-xs font-bold border transition ${
-                          config.language === 'en'
-                            ? 'bg-burgundy text-sand-50 border-burgundy shadow-sm'
-                            : 'bg-white text-burgundy-900 border-sage/40 hover:bg-sand-100'
-                        }`}
-                      >
-English
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Names */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-extrabold text-burgundy mb-1.5">
-                      نام شما (دعوت‌کننده)
-                    </label>
-                    <input
-                      type="text"
-                      value={config.senderName}
-                      onChange={(e) => updateField('senderName', e.target.value)}
-                      placeholder={config.language === 'fa' ? 'مثلاً: امین' : 'e.g. Amin'}
-                      className="w-full px-4 py-3 rounded-xl bg-sand-50 border border-sage/40 focus:border-burgundy focus:bg-white text-sm font-bold outline-none"
+                    <textarea
+                      rows={2}
+                      value={config.headline}
+                      onChange={(e) => updateField('headline', e.target.value)}
+                      placeholder="مثلاً: {partner} جان، با من قرار می‌ذاری؟"
+                      className="w-full px-3.5 py-3 rounded-xl bg-white border border-sage/40 focus:border-burgundy outline-none text-sm font-bold text-burgundy-900 leading-relaxed resize-y"
                     />
                   </div>
-                  <div>
-                    <label className="block text-xs font-extrabold text-burgundy mb-1.5">
-                      نام طرف مقابل
-                    </label>
-                    <input
-                      type="text"
-                      value={config.partnerName}
-                      onChange={(e) => updateField('partnerName', e.target.value)}
-                      placeholder={config.language === 'fa' ? 'مثلاً: سارا' : 'e.g. Sara'}
-                      className="w-full px-4 py-3 rounded-xl bg-sand-50 border border-sage/40 focus:border-burgundy focus:bg-white text-sm font-bold outline-none"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-burgundy-800 mb-1.5">
+                        برچسب کوچک بالای کارت
+                      </label>
+                      <input
+                        type="text"
+                        value={config.badgeText}
+                        onChange={(e) => updateField('badgeText', e.target.value)}
+                        placeholder="مثلاً: یک سوال خیلی خاص"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-sage/40 focus:border-burgundy outline-none text-xs font-semibold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-burgundy-800 mb-1.5">
+                        چینش متن‌ها
+                      </label>
+                      <div className="grid grid-cols-3 gap-2">
+                        {(
+                          [
+                            { id: 'center', label: 'وسط' },
+                            { id: 'right', label: 'راست' },
+                            { id: 'left', label: 'چپ' },
+                          ] as const
+                        ).map((align) => (
+                          <button
+                            key={align.id}
+                            type="button"
+                            onClick={() => updateField('textAlign', align.id)}
+                            className={`py-2 rounded-xl text-[11px] font-bold border transition ${
+                              (config.textAlign || 'center') === align.id
+                                ? 'bg-burgundy text-sand-50 border-burgundy'
+                                : 'bg-white text-burgundy-900 border-sand-300'
+                            }`}
+                          >
+                            {align.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -601,7 +622,8 @@ English
                     <div>
                       <h3 className="text-sm font-extrabold text-burgundy">عکس‌ها (اختیاری)</h3>
                       <p className="text-xs text-sage-600">
-                        می‌توانی عکس هر دو نفر، فقط یکی، یا هیچ‌کدام را نگذاری.
+                        عکس هر دو نفر، فقط یکی، یا هیچ‌کدام؛ بعد می‌توانی چیدمان و زاویه‌شان را
+                        دلخواه تغییر بدهی.
                       </p>
                     </div>
                     {!config.senderPhotoBase64 && !config.partnerPhotoBase64 && (
@@ -662,7 +684,7 @@ English
                           {config.senderPhotoBase64 && (
                             <button
                               type="button"
-                              onClick={() => updateField('senderPhotoBase64', null)}
+                              onClick={() => handleRemovePhoto('senderPhotoBase64')}
                               className="p-1.5 rounded-lg bg-burgundy-50 text-burgundy hover:bg-burgundy-100"
                               title="حذف عکس"
                             >
@@ -713,7 +735,7 @@ English
                           {config.partnerPhotoBase64 && (
                             <button
                               type="button"
-                              onClick={() => updateField('partnerPhotoBase64', null)}
+                              onClick={() => handleRemovePhoto('partnerPhotoBase64')}
                               className="p-1.5 rounded-lg bg-burgundy-50 text-burgundy hover:bg-burgundy-100"
                               title="حذف عکس"
                             >
@@ -724,6 +746,29 @@ English
                       </div>
                     </div>
                   </div>
+
+                  {hasAnyPhoto && (
+                    <div className="mt-4 p-3.5 rounded-2xl bg-white border border-sand-200 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="text-xs font-extrabold text-burgundy-900">
+                          چیدمان عکس‌ها:{' '}
+                          {layoutPreset ? layoutPreset.titleFa : 'پیش‌فرض (بدون تنظیم دستی)'}
+                        </div>
+                        <p className="text-[11px] text-sage-600 mt-0.5">
+                          تم چیدمان را انتخاب کن و عکس‌ها را با کشیدن جابه‌جا کن، اندازه و زاویه‌شان
+                          را عوض کن.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={openLayoutEditor}
+                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-burgundy text-sand-50 hover:bg-burgundy-600 text-xs font-bold transition shrink-0"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>تنظیم چیدمان و جابه‌جایی</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Photo album */}
@@ -782,64 +827,174 @@ English
                 </div>
 
                 {/* Background music */}
-                <div className="p-4 sm:p-5 rounded-2xl bg-sand-50 border border-sand-300 space-y-3">
-                  <div>
-                    <h3 className="text-sm font-extrabold text-burgundy flex items-center gap-1.5">
-                      <Music className="w-4 h-4" />
-                      <span>موسیقی پس‌زمینه (اختیاری)</span>
-                    </h3>
-                    <p className="text-xs text-sage-600 mt-1 leading-relaxed">
-                      یک فایل کوتاه (حداکثر ۳ مگابایت) یا لینک مستقیم آهنگ بگذار؛ با اولین لمس
-                      مخاطب پخش می‌شود و دکمه 🎵 برای قطع/پخش دارد.
-                    </p>
-                  </div>
-                  {(config.musicBase64 || config.musicUrl) && (
-                    <div className="p-3 rounded-xl bg-white border border-sand-200 space-y-2">
-                      <div className="flex items-center justify-between gap-2 text-xs font-bold text-burgundy">
-                        <span className="truncate" dir="ltr">
-                          {config.musicName || config.musicUrl}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={removeMusic}
-                          className="p-1.5 rounded-lg bg-burgundy-50 text-burgundy hover:bg-burgundy-100 shrink-0"
-                          title="حذف موسیقی"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                      <audio
-                        controls
-                        src={config.musicBase64 || config.musicUrl || undefined}
-                        className="w-full h-9"
-                      />
+                <div className="p-4 sm:p-5 rounded-2xl bg-sand-50 border border-sand-300 space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-burgundy flex items-center gap-1.5">
+                        <Music className="w-4 h-4" />
+                        <span>موسیقی پس‌زمینه (اختیاری)</span>
+                      </h3>
+                      <p className="text-xs text-sage-600 mt-1 leading-relaxed">
+                        از کتابخانه آماده انتخاب کن یا آهنگ خودت را آپلود/لینک کن؛ با اولین لمس
+                        مخاطب پخش می‌شود.
+                      </p>
                     </div>
-                  )}
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <input
-                      ref={musicFileRef}
-                      type="file"
-                      accept="audio/*"
-                      className="hidden"
-                      onChange={(e) => handleMusicUpload(e.target.files?.[0])}
-                    />
+                    {(config.musicPreset || config.musicBase64 || config.musicUrl) && (
+                      <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                        موسیقی انتخاب شده
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex p-1 rounded-2xl bg-sand-200/70 border border-sage/30 max-w-sm">
                     <button
                       type="button"
-                      onClick={() => musicFileRef.current?.click()}
-                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-burgundy text-sand-50 text-xs font-bold hover:bg-burgundy-600 transition shrink-0"
+                      onClick={() => setMusicTab('library')}
+                      className={`flex-1 py-2 rounded-xl text-xs font-bold transition ${
+                        musicTab === 'library'
+                          ? 'bg-burgundy text-sand-50 shadow-sm'
+                          : 'text-burgundy-800 hover:bg-sand/50'
+                      }`}
                     >
-                      <Music className="w-3.5 h-3.5" />
-                      <span>انتخاب فایل صوتی</span>
+                      کتابخانه آماده
                     </button>
-                    <input
-                      type="url"
-                      dir="ltr"
-                      value={config.musicUrl || ''}
-                      onChange={(e) => handleMusicUrlChange(e.target.value)}
-                      placeholder="یا لینک مستقیم آهنگ: https://...mp3"
-                      className="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-sage/40 focus:border-burgundy outline-none text-xs text-left"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => setMusicTab('custom')}
+                      className={`flex-1 py-2 rounded-xl text-xs font-bold transition ${
+                        musicTab === 'custom'
+                          ? 'bg-burgundy text-sand-50 shadow-sm'
+                          : 'text-burgundy-800 hover:bg-sand/50'
+                      }`}
+                    >
+                      آهنگ خودم
+                    </button>
                   </div>
+
+                  {musicTab === 'library' ? (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap gap-1.5">
+                        {MUSIC_MOODS.map((mood) => (
+                          <button
+                            key={mood.id}
+                            type="button"
+                            onClick={() => setMusicMood(mood.id)}
+                            className={`px-3 py-1.5 rounded-full text-[11px] font-bold border transition ${
+                              musicMood === mood.id
+                                ? 'bg-burgundy text-sand-50 border-burgundy'
+                                : 'bg-white text-burgundy-900 border-sand-300 hover:bg-sand-100'
+                            }`}
+                          >
+                            {mood.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {filteredMusic.map((preset) => {
+                          const selected = config.musicPreset === preset.id;
+                          return (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              onClick={() => selectMusicPreset(preset.id)}
+                              className={`text-right p-3 rounded-2xl border-2 transition flex items-center gap-3 ${
+                                selected
+                                  ? 'border-burgundy bg-white shadow-sm'
+                                  : 'border-sand-200 bg-white/70 hover:border-sage'
+                              }`}
+                            >
+                              <span className="w-10 h-10 rounded-xl bg-sand-100 flex items-center justify-center text-xl shrink-0">
+                                {preset.emoji}
+                              </span>
+                              <span className="flex-1 min-w-0">
+                                <span className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-extrabold text-burgundy-900">
+                                    {preset.titleFa}
+                                  </span>
+                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-sand-100 text-sage-700 font-bold shrink-0">
+                                    {preset.moodFa}
+                                  </span>
+                                </span>
+                                <span className="block text-[10px] text-sage-600 mt-0.5 leading-relaxed">
+                                  {preset.descriptionFa}
+                                </span>
+                              </span>
+                              {selected && <Check className="w-4 h-4 text-burgundy shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {(config.musicBase64 || config.musicUrl) && (
+                        <div className="p-3 rounded-xl bg-white border border-sand-200 space-y-2">
+                          <div className="flex items-center justify-between gap-2 text-xs font-bold text-burgundy">
+                            <span className="truncate" dir="ltr">
+                              {config.musicName || config.musicUrl}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={removeMusic}
+                              className="p-1.5 rounded-lg bg-burgundy-50 text-burgundy hover:bg-burgundy-100 shrink-0"
+                              title="حذف موسیقی"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          <audio
+                            controls
+                            src={config.musicBase64 || config.musicUrl || undefined}
+                            className="w-full h-9"
+                          />
+                        </div>
+                      )}
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          ref={musicFileRef}
+                          type="file"
+                          accept="audio/*"
+                          className="hidden"
+                          onChange={(e) => handleMusicUpload(e.target.files?.[0])}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => musicFileRef.current?.click()}
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-burgundy text-sand-50 text-xs font-bold hover:bg-burgundy-600 transition shrink-0"
+                        >
+                          <Music className="w-3.5 h-3.5" />
+                          <span>انتخاب فایل صوتی</span>
+                        </button>
+                        <input
+                          type="url"
+                          dir="ltr"
+                          value={config.musicUrl || ''}
+                          onChange={(e) => handleMusicUrlChange(e.target.value)}
+                          placeholder="یا لینک مستقیم آهنگ: https://...mp3"
+                          className="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-sage/40 focus:border-burgundy outline-none text-xs text-left"
+                        />
+                      </div>
+                      <p className="text-[10px] text-sage-600">
+                        فایل کوتاه تا ۳ مگابایت یا لینک مستقیم MP3.
+                      </p>
+                    </div>
+                  )}
+
+                  {selectedMusic && (
+                    <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-white border border-sand-200 text-xs font-bold text-burgundy">
+                      <span className="truncate">
+                        🎵 {selectedMusic.titleFa} ({selectedMusic.moodFa})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={removeMusic}
+                        className="p-1.5 rounded-lg bg-burgundy-50 text-burgundy hover:bg-burgundy-100 shrink-0"
+                        title="حذف موسیقی"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Optional Text Customization Accordion */}
@@ -849,7 +1004,7 @@ English
                     onClick={() => setCopyAccordionOpen(!copyAccordionOpen)}
                     className="w-full px-4 py-3.5 bg-sand-100/70 flex items-center justify-between text-xs font-extrabold text-burgundy"
                   >
-                    <span>شخصی‌سازی متن‌ها (اختیاری) — متن‌های پیش‌فرض آماده‌اند</span>
+                    <span>متن‌های بیشتر (اختیاری) — توضیح، دکمه‌ها و پیام پایانی</span>
                     {copyAccordionOpen ? (
                       <ChevronUp className="w-4 h-4" />
                     ) : (
@@ -859,19 +1014,6 @@ English
 
                   {copyAccordionOpen && (
                     <div className="p-4 space-y-3.5 bg-white">
-                      <div>
-                        <label className="block text-[11px] font-bold text-sage-700 mb-1">
-                          تیتر اصلی (از {'{partner}'} برای جایگذاری خودکار نام طرف مقابل استفاده
-                          کنید)
-                        </label>
-                        <input
-                          type="text"
-                          value={config.headline}
-                          onChange={(e) => updateField('headline', e.target.value)}
-                          className="w-full px-3.5 py-2 rounded-xl bg-sand-50 border border-sage/40 text-sm"
-                        />
-                      </div>
-
                       <div>
                         <label className="block text-[11px] font-bold text-sage-700 mb-1">
                           متن احساسی دعوت‌نامه
@@ -933,6 +1075,41 @@ English
                   <p className="text-xs text-sage-600 leading-relaxed">
                     ظاهر دعوت‌نامه‌ات را انتخاب کن؛ تغییرات فوراً در پیش‌نمایش اعمال می‌شود.
                   </p>
+                </div>
+
+                {/* Visual effect selector */}
+                <div className="p-4 rounded-2xl bg-sand-50 border border-sand-200">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <div>
+                      <h3 className="text-xs font-extrabold text-burgundy">افکت پس‌زمینه</h3>
+                      <p className="text-[11px] text-sage-600">
+                        افکت متحرک صفحه دعوت‌نامه را انتخاب کن.
+                      </p>
+                    </div>
+                    <span className="text-[11px] font-bold text-sage-600">
+                      {VISUAL_EFFECTS.find((e) => e.id === (config.visualEffect || 'auto'))?.labelFa}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {VISUAL_EFFECTS.map((effect) => {
+                      const selected = (config.visualEffect || 'auto') === effect.id;
+                      return (
+                        <button
+                          key={effect.id}
+                          type="button"
+                          onClick={() => updateField('visualEffect', effect.id)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-[11px] font-bold transition ${
+                            selected
+                              ? 'bg-burgundy text-sand-50 border-burgundy shadow-sm'
+                              : 'bg-white text-burgundy-900 border-sand-300 hover:bg-sand-100'
+                          }`}
+                        >
+                          <span>{effect.emoji}</span>
+                          <span>{effect.labelFa}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
@@ -1082,7 +1259,7 @@ English
                   </p>
                 </div>
 
-                <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {BUTTON_MECHANICS.map((m) => {
                     const selected = config.mechanic === m.id;
                     return (
@@ -1093,25 +1270,25 @@ English
                           updateField('mechanic', m.id);
                           setPreviewNonce((n) => n + 1);
                         }}
-                        className={`w-full text-right p-4 rounded-2xl border-2 transition flex items-start gap-3.5 ${
+                        className={`w-full text-right p-3.5 rounded-2xl border-2 transition flex items-start gap-3 ${
                           selected
                             ? 'border-burgundy bg-sand-100/85 shadow-md'
                             : 'border-sand-200 bg-sand-50/50 hover:border-sage'
                         }`}
                       >
-                        <div className="w-12 h-12 rounded-2xl bg-white border border-sand-300 flex items-center justify-center text-2xl shrink-0 shadow-sm">
+                        <div className="w-10 h-10 rounded-xl bg-white border border-sand-300 flex items-center justify-center text-xl shrink-0 shadow-sm">
                           {m.emoji}
                         </div>
-                        <div className="flex-1">
-                          <div className="flex items-center justify-between gap-2 mb-1">
-                            <span className="font-extrabold text-sm text-burgundy-900">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1">
+                            <span className="font-extrabold text-xs text-burgundy-900">
                               {m.titleFa}
                             </span>
-                            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-burgundy/10 text-burgundy font-bold">
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-burgundy/10 text-burgundy font-bold">
                               {m.badgeFa}
                             </span>
                           </div>
-                          <p className="text-xs text-sage-700 leading-relaxed">
+                          <p className="text-[11px] text-sage-700 leading-relaxed">
                             {m.descriptionFa}
                           </p>
                         </div>
@@ -1462,6 +1639,16 @@ English
         </div>
       </div>
 
+      {layoutEditorOpen && currentTheme && (
+        <PhotoLayoutEditor
+          open={layoutEditorOpen}
+          onClose={() => setLayoutEditorOpen(false)}
+          config={config}
+          theme={currentTheme}
+          onChangeLayout={handleLayoutChange}
+        />
+      )}
+
       {/* Ready-made Preset Questions Modal */}
       {presetModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
@@ -1483,7 +1670,7 @@ English
             </div>
 
             <div className="p-5 overflow-y-auto space-y-3">
-              {[...matchingPresets, ...otherPresets].map((preset) => (
+              {matchingPresets.map((preset) => (
                 <div
                   key={preset.id}
                   className="p-4 rounded-2xl bg-white border border-sand-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-burgundy/50 transition"
@@ -1493,9 +1680,6 @@ English
                       <span className="text-xl">{preset.emoji}</span>
                       <span className="text-[11px] px-2 py-0.5 rounded-full bg-sand-200 text-burgundy font-bold">
                         {preset.category}
-                      </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-sage-100 text-sage-700 font-semibold">
-                        {preset.language === 'fa' ? 'فارسی' : 'English'}
                       </span>
                     </div>
                     <div className="text-sm font-extrabold text-burgundy-900">

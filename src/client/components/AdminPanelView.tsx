@@ -348,7 +348,7 @@ export const AdminPanelView: React.FC = () => {
               <thead className="bg-sand-100/80 text-burgundy font-extrabold border-b border-sand-200">
                 <tr>
                   <th className="py-3.5 px-4">#</th>
-                  <th className="py-3.5 px-4">نام و جنسیت</th>
+                  <th className="py-3.5 px-4">نام</th>
                   <th className="py-3.5 px-4">ایمیل</th>
                   <th className="py-3.5 px-4">نقش دسترسی</th>
                   <th className="py-3.5 px-4">وضعیت</th>
@@ -380,13 +380,7 @@ export const AdminPanelView: React.FC = () => {
                         <td className="py-3.5 px-4 font-bold text-sage-600">{u.id}</td>
                         <td className="py-3.5 px-4">
                           <div className="font-extrabold text-burgundy-900">{u.name}</div>
-                          <div className="text-[11px] text-sage-600">
-                            {u.gender === 'male'
-                              ? 'آقا 🙋‍♂️'
-                              : u.gender === 'female'
-                              ? 'خانم 🙋‍♀️'
-                              : 'ثبت‌نشده'}
-                          </div>
+                          <div className="text-[11px] text-sage-600">کاربر #{u.id}</div>
                         </td>
                         <td className="py-3.5 px-4 font-mono text-left" dir="ltr">
                           {u.email}
@@ -612,7 +606,6 @@ export const AdminPanelView: React.FC = () => {
                     className="w-full px-3 py-2 rounded-xl bg-sand-50 border border-sage/40 text-xs font-bold"
                   >
                     <option value="fa">فارسی</option>
-                    <option value="en">English</option>
                   </select>
                 </div>
                 <div>

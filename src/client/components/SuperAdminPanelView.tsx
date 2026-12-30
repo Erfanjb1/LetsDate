@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 import type {
   AuditLogDTO,
-  Gender,
   PaginatedResult,
   SystemSettingsDTO,
   ThemePalette,
@@ -31,7 +30,6 @@ export const SuperAdminPanelView: React.FC = () => {
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newRole, setNewRole] = useState<UserRole>('admin');
-  const [newGender, setNewGender] = useState<Gender>('male');
   const [usersList, setUsersList] = useState<UserDTO[]>([]);
 
   // Themes State
@@ -78,7 +76,6 @@ export const SuperAdminPanelView: React.FC = () => {
         email: newEmail,
         password: newPassword,
         role: newRole,
-        gender: newGender,
       });
       setNewName('');
       setNewEmail('');
@@ -238,32 +235,17 @@ export const SuperAdminPanelView: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-sage-700 mb-1">نقش دسترسی</label>
-                  <select
-                    value={newRole}
-                    onChange={(e) => setNewRole(e.target.value as UserRole)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-sand-50 border border-sage/40 text-xs font-bold text-burgundy"
-                  >
-                    <option value="user">کاربر</option>
-                    <option value="admin">ادمین</option>
-                    <option value="super_admin">مدیر ارشد</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-sage-700 mb-1">جنسیت</label>
-                  <select
-                    value={newGender}
-                    onChange={(e) => setNewGender(e.target.value as Gender)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-sand-50 border border-sage/40 text-xs font-bold"
-                  >
-                    <option value="male">آقا</option>
-                    <option value="female">خانم</option>
-                    <option value="other">سایر</option>
-                  </select>
-                </div>
+              <div>
+                <label className="block text-xs font-bold text-sage-700 mb-1">نقش دسترسی</label>
+                <select
+                  value={newRole}
+                  onChange={(e) => setNewRole(e.target.value as UserRole)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-sand-50 border border-sage/40 text-xs font-bold text-burgundy"
+                >
+                  <option value="user">کاربر</option>
+                  <option value="admin">ادمین</option>
+                  <option value="super_admin">مدیر ارشد</option>
+                </select>
               </div>
 
               <button

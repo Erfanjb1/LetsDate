@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiClient } from '../api/client';
-import type { Gender, NotificationDTO } from '../../shared/types/domain';
+import type { NotificationDTO } from '../../shared/types/domain';
 
 export type ActiveTab = 'studio' | 'projects' | 'admin' | 'super_admin';
 
@@ -46,7 +46,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   const { user, logout, settings, updateUserLocal } = useAuth();
   const [profileOpen, setProfileOpen] = useState(false);
   const [editName, setEditName] = useState(user?.name || '');
-  const [editGender, setEditGender] = useState<Gender>(user?.gender || 'male');
   const [currPass, setCurrPass] = useState('');
   const [newPass, setNewPass] = useState('');
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -109,7 +108,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     try {
       const res = await apiClient.updateProfile({
         name: editName,
-        gender: editGender,
         telegramChatId: editTelegramChatId.trim(),
         notifyEmail: editNotifyEmail,
       });
@@ -258,7 +256,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={() => {
                 setEditName(user.name);
-                setEditGender(user.gender || 'male');
                 setEditTelegramChatId(user.telegramChatId || '');
                 setEditNotifyEmail(user.notifyEmail !== false);
                 setMsg(null);
@@ -437,32 +434,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                   className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-sage/40 text-sm"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-bold text-burgundy-800 mb-1">جنسیت پیش‌فرض</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(
-                    [
-                      { id: 'male', label: 'آقا 🙋‍♂️' },
-                      { id: 'female', label: 'خانم 🙋‍♀️' },
-                      { id: 'other', label: 'سایر ✨' },
-                    ] as const
-                  ).map((g) => (
-                    <button
-                      key={g.id}
-                      type="button"
-                      onClick={() => setEditGender(g.id)}
-                      className={`py-2 rounded-xl text-xs font-bold border ${
-                        editGender === g.id
-                          ? 'bg-burgundy text-sand-50 border-burgundy'
-                          : 'bg-white text-burgundy-900 border-sage/40'
-                      }`}
-                    >
-                      {g.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               <div className="pt-3 border-t border-sage/25 space-y-2.5">
                 <div className="text-xs font-bold text-burgundy flex items-center gap-1.5">
                   <Bell className="w-3.5 h-3.5" />

@@ -36,6 +36,19 @@ export interface PostYesQuestion {
 
 export type NoPhotoFallbackMode = 'monogram' | 'minimal-heart';
 
+export interface PhotoLayoutItem {
+  x: number;
+  y: number;
+  w: number;
+  rot: number;
+  z: number;
+}
+
+export interface PhotoLayoutConfig {
+  preset: string;
+  items: Record<string, PhotoLayoutItem>;
+}
+
 export interface InvitationConfig {
   language: TemplateLanguage;
   senderGender: Gender;
@@ -61,7 +74,11 @@ export interface InvitationConfig {
   musicUrl?: string | null;
   musicBase64?: string | null;
   musicName?: string | null;
+  musicPreset?: string | null;
   occasion?: string | null;
+  visualEffect?: string | null;
+  photoLayout?: PhotoLayoutConfig | null;
+  textAlign?: 'center' | 'right' | 'left';
 }
 
 export interface ThemePalette {

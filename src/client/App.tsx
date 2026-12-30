@@ -20,7 +20,11 @@ function createFreshDraft(user: UserDTO | null): { title: string; config: Invita
   const firstName = user?.name?.trim().split(/\s+/)[0] || '';
   return {
     title: 'دعوت‌نامه جدید من',
-    config: createDefaultInvitationConfig('fa', user?.gender || 'male', firstName, ''),
+    config: {
+      ...createDefaultInvitationConfig('fa', 'other', firstName, ''),
+      language: 'fa',
+      textAlign: 'center',
+    },
   };
 }
 
@@ -54,7 +58,8 @@ const AppShell: React.FC = () => {
           draft &&
           draft.config &&
           typeof draft.config === 'object' &&
-          typeof draft.config.themeId === 'string'
+          typeof draft.config.themeId === 'string' &&
+          (!draft.config.language || draft.config.language === 'fa')
         ) {
           const fresh = createFreshDraft(user);
           setActiveProjectId(
