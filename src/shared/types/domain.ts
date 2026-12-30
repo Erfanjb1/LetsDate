@@ -79,6 +79,9 @@ export interface InvitationConfig {
   visualEffect?: string | null;
   photoLayout?: PhotoLayoutConfig | null;
   textAlign?: 'center' | 'right' | 'left';
+  showPerks?: boolean;
+  topPhotoIds?: string[];
+  albumPhotoIds?: string[];
 }
 
 export interface ThemePalette {

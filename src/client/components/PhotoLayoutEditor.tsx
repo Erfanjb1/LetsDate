@@ -17,7 +17,9 @@ import type {
 import {
   PHOTO_LAYOUT_PRESETS,
   buildLayoutItems,
+  getAlbumPhotoIds,
   getConfigPhotos,
+  getTopPhotoIds,
   isAllowedPhotoPreset,
   syncPhotoLayout,
 } from '../../shared/presets/photoLayoutPresets';
@@ -28,10 +30,14 @@ interface PhotoLayoutEditorProps {
   config: InvitationConfig;
   theme: ThemePalette;
   onChangeLayout: (layout: PhotoLayoutConfig) => void;
+  onTogglePlacement: (photoId: string, area: 'top' | 'album', enabled: boolean) => void;
 }
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
+
+const HEART_MASK =
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 29.6'%3E%3Cpath d='M23.6 0c-3.4 0-6.3 2.7-7.6 5.6C14.7 2.7 11.8 0 8.4 0 3.8 0 0 3.8 0 8.4c0 9.4 9.5 11.9 16 21.2 6.1-9.3 16-12.1 16-21.2C32 3.8 28.2 0 23.6 0z'/%3E%3C/svg%3E\")";
 
 export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
   open,
@@ -39,16 +45,23 @@ export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
   config,
   theme,
   onChangeLayout,
+  onTogglePlacement,
 }) => {
   const photos = useMemo(() => getConfigPhotos(config), [config]);
-  const photoIds = useMemo(() => photos.map((p) => p.id), [photos]);
+  const topIds = useMemo(() => getTopPhotoIds(config), [config]);
+  const albumIds = useMemo(() => getAlbumPhotoIds(config), [config]);
+  const topPhotos = useMemo(
+    () => photos.filter((p) => topIds.includes(p.id)),
+    [photos, topIds]
+  );
+  const topIdList = useMemo(() => topPhotos.map((p) => p.id), [topPhotos]);
   const preset = isAllowedPhotoPreset(config.photoLayout?.preset)
     ? (config.photoLayout!.preset as string)
     : 'classic';
 
   const layout = useMemo(
-    () => syncPhotoLayout(config.photoLayout, photoIds, preset),
-    [config.photoLayout, photoIds, preset]
+    () => syncPhotoLayout(config.photoLayout, topIdList, preset),
+    [config.photoLayout, topIdList, preset]
   );
   const items = layout?.items || {};
 
@@ -69,9 +82,9 @@ export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
   useEffect(() => {
     if (!open) return;
     setSelectedId((prev) =>
-      prev && photoIds.includes(prev) ? prev : photoIds[0] || null
+      prev && topIdList.includes(prev) ? prev : topIdList[0] || null
     );
-  }, [open, photoIds]);
+  }, [open, topIdList]);
 
   if (!open) return null;
 
@@ -80,9 +93,10 @@ export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
   };
 
   const applyPreset = (presetId: string) => {
-    const nextItems = buildLayoutItems(presetId, photoIds);
+    if (topIdList.length === 0) return;
+    const nextItems = buildLayoutItems(presetId, topIdList);
     onChangeLayout({ preset: presetId, items: nextItems });
-    setSelectedId(photoIds[0] || null);
+    setSelectedId(topIdList[0] || null);
   };
 
   const updateItem = (id: string, partial: Partial<PhotoLayoutItem>) => {
@@ -95,7 +109,6 @@ export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
     const stage = stageRef.current;
     const item = itemsRef.current[id];
     if (!stage || !item) return;
-    if ((e.target as HTMLElement).closest('.photo-controls')) return;
     e.preventDefault();
     setSelectedId(id);
     const rect = stage.getBoundingClientRect();
@@ -142,23 +155,28 @@ export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
   };
 
   const selectedItem = selectedId ? items[selectedId] : null;
-  const selectedPhoto = photos.find((p) => p.id === selectedId);
+  const selectedPhoto = topPhotos.find((p) => p.id === selectedId);
   const zValues = Object.values(items).map((i) => i.z);
   const maxZ = zValues.length ? Math.max(...zValues) : 1;
   const minZ = zValues.length ? Math.min(...zValues) : 1;
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
-      <div className="bg-sand-50 border border-sand-300 rounded-3xl w-full max-w-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
-        <div className="p-5 bg-burgundy text-sand-50 flex items-center justify-between gap-3">
+      <div className="bg-[#fdfaf7] border border-sand-300 rounded-3xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+        <div
+          className="p-5 text-sand-50 flex items-center justify-between gap-3"
+          style={{
+            background: 'linear-gradient(135deg, #590907 0%, #8a1730 55%, #b33456 100%)',
+          }}
+        >
           <div>
             <h3 className="font-extrabold text-base flex items-center gap-2">
               <Sparkles className="w-4 h-4" />
-              <span>چیدمان و ویرایش عکس‌ها</span>
+              <span>استودیوی عکس‌ها</span>
             </h3>
-            <p className="text-[11px] text-sand-200/85 mt-1">
-              تم چیدمان را انتخاب کن، عکس‌ها را با انگشت یا موس جابه‌جا کن و اندازه و زاویه‌شان را
-              تغییر بده.
+            <p className="text-[11px] text-sand-100/85 mt-1 leading-relaxed">
+              یه تم چیدمان انتخاب کن، عکس‌ها رو بکش و هر جا دوست داشتی بذار؛ اندازه و زاویه‌شون
+              هم دست خودته.
             </p>
           </div>
           <button
@@ -172,20 +190,26 @@ export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
         </div>
 
         <div className="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Live layout canvas */}
-          <div className="lg:col-span-7">
-            <div className="flex flex-wrap gap-2 mb-3">
+          {/* Stage */}
+          <div className="lg:col-span-7 space-y-3">
+            <div className="flex flex-wrap gap-2">
               {PHOTO_LAYOUT_PRESETS.map((p) => (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => applyPreset(p.id)}
+                  disabled={topIdList.length === 0}
                   title={p.descriptionFa}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-[11px] font-bold transition ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border text-[11px] font-bold transition disabled:opacity-45 ${
                     preset === p.id
-                      ? 'bg-burgundy text-sand-50 border-burgundy shadow-sm'
-                      : 'bg-white text-burgundy-900 border-sand-300 hover:bg-sand-100'
+                      ? 'text-white border-transparent shadow-md'
+                      : 'bg-white text-burgundy-900 border-rose-100 hover:border-rose-300 hover:bg-rose-50/60'
                   }`}
+                  style={
+                    preset === p.id
+                      ? { background: 'linear-gradient(135deg, #8a1730, #c23d63)' }
+                      : undefined
+                  }
                 >
                   <span>{p.emoji}</span>
                   <span>{p.titleFa}</span>
@@ -195,17 +219,31 @@ export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
 
             <div
               ref={stageRef}
-              className="relative w-full mx-auto rounded-3xl overflow-hidden border border-sand-300 shadow-inner select-none"
+              className="relative w-full mx-auto rounded-3xl overflow-hidden border border-rose-100 shadow-inner select-none"
               style={{
                 aspectRatio: '4 / 3',
                 background: theme.bgGradient || '#f7efe3',
                 touchAction: 'none',
               }}
             >
-              {photos.map((photo) => {
+              {topPhotos.length === 0 && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6">
+                  <div className="w-12 h-12 rounded-2xl bg-white/80 shadow-sm flex items-center justify-center text-2xl mb-2">
+                    🖼️
+                  </div>
+                  <div className="text-xs font-extrabold text-burgundy-900">
+                    عکسی برای نمایش بالا انتخاب نشده
+                  </div>
+                  <p className="text-[11px] text-sage-700 mt-1 max-w-xs leading-relaxed">
+                    از لیست کنار، عکس‌هایی که می‌خوای کنار متن دیده بشن رو روشن کن.
+                  </p>
+                </div>
+              )}
+              {topPhotos.map((photo) => {
                 const item = items[photo.id];
                 if (!item) return null;
                 const isSelected = selectedId === photo.id;
+                const heart = preset === 'hearts';
                 return (
                   <div
                     key={photo.id}
@@ -214,7 +252,7 @@ export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
                     onPointerUp={endDrag}
                     onPointerCancel={endDrag}
                     className={`absolute overflow-hidden cursor-grab active:cursor-grabbing ${
-                      isSelected ? 'ring-2 ring-burgundy ring-offset-2' : ''
+                      isSelected ? 'ring-2 ring-[#c23d63] ring-offset-2' : ''
                     }`}
                     style={{
                       left: `${item.x}%`,
@@ -222,12 +260,27 @@ export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
                       width: `${item.w}%`,
                       zIndex: item.z,
                       transform: `translate(-50%, -50%) rotate(${item.rot}deg)`,
-                      aspectRatio: preset === 'circles' ? '1 / 1' : '4 / 5',
-                      borderRadius:
-                        preset === 'circles' ? '9999px' : preset === 'polaroid' ? '6px' : '14px',
-                      background: preset === 'polaroid' ? '#ffffff' : undefined,
-                      padding: preset === 'polaroid' ? '4px 4px 16px' : undefined,
-                      boxShadow: '0 10px 24px rgba(0,0,0,0.20)',
+                      aspectRatio: heart ? '1 / 1' : preset === 'circles' ? '1 / 1' : '4 / 5',
+                      ...(heart
+                        ? {
+                            borderRadius: 0,
+                            background: 'transparent',
+                            padding: 0,
+                            boxShadow: 'none',
+                            WebkitMaskImage: HEART_MASK,
+                            maskImage: HEART_MASK,
+                            WebkitMaskSize: '100% 100%',
+                            maskSize: '100% 100%',
+                            WebkitMaskRepeat: 'no-repeat',
+                            maskRepeat: 'no-repeat',
+                          }
+                        : {
+                            borderRadius:
+                              preset === 'circles' ? '9999px' : preset === 'polaroid' ? '6px' : '14px',
+                            background: preset === 'polaroid' ? '#ffffff' : undefined,
+                            padding: preset === 'polaroid' ? '4px 4px 16px' : undefined,
+                            boxShadow: '0 10px 24px rgba(0,0,0,0.20)',
+                          }),
                       touchAction: 'none',
                     }}
                   >
@@ -237,47 +290,117 @@ export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
                       draggable={false}
                       className="w-full h-full object-cover pointer-events-none"
                       style={{
-                        borderRadius:
-                          preset === 'circles' ? '9999px' : preset === 'polaroid' ? '3px' : '10px',
+                        borderRadius: heart
+                          ? 0
+                          : preset === 'circles'
+                          ? '9999px'
+                          : preset === 'polaroid'
+                          ? '3px'
+                          : '10px',
                       }}
                     />
                   </div>
                 );
               })}
             </div>
-            <p className="text-[11px] text-sage-600 text-center mt-3">
+            <p className="text-[11px] text-sage-600 text-center">
               عکس‌ها را بکش و جابه‌جا کن؛ برای تنظیم دقیق‌تر، عکس را انتخاب کن.
             </p>
+
+            {/* Placement manager */}
+            <div className="p-3.5 rounded-3xl border border-rose-100 bg-gradient-to-bl from-[#fff5f7] via-white to-[#fdf9f0] space-y-2.5">
+              <div>
+                <h4 className="text-xs font-extrabold text-burgundy">عکس‌ها کجا دیده بشن؟</h4>
+                <p className="text-[10px] text-sage-600 mt-1 leading-relaxed">
+                  هر عکس می‌تونه بالا کنار متن باشه، توی آلبوم پایین، یا هر دو؛ هر کدوم رو
+                  نخواستی خاموشش کن.
+                </p>
+              </div>
+              <div className="space-y-2">
+                {photos.map((photo) => {
+                  const inTop = topIds.includes(photo.id);
+                  const inAlbum = albumIds.includes(photo.id);
+                  return (
+                    <div
+                      key={photo.id}
+                      className="flex items-center gap-2 p-2 rounded-2xl bg-white border border-rose-100/80 shadow-sm"
+                    >
+                      <img
+                        src={photo.src}
+                        alt={photo.label}
+                        className="w-9 h-9 object-cover shrink-0 rounded-xl"
+                      />
+                      <span className="text-[11px] font-bold text-burgundy-900 flex-1 truncate">
+                        {photo.label}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onTogglePlacement(photo.id, 'top', !inTop)}
+                        className={`px-2.5 py-1.5 rounded-full text-[10px] font-bold border transition ${
+                          inTop
+                            ? 'bg-[#b33456] text-white border-transparent shadow-sm'
+                            : 'bg-white text-burgundy-800 border-sand-300 hover:bg-rose-50'
+                        }`}
+                      >
+                        بالای کارت
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onTogglePlacement(photo.id, 'album', !inAlbum)}
+                        className={`px-2.5 py-1.5 rounded-full text-[10px] font-bold border transition ${
+                          inAlbum
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                            : 'bg-white text-burgundy-800 border-sand-300 hover:bg-emerald-50'
+                        }`}
+                      >
+                        آلبوم پایین
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           {/* Controls */}
           <div className="lg:col-span-5 space-y-4">
             {!selectedItem || !selectedPhoto ? (
-              <div className="p-6 rounded-2xl bg-white border border-dashed border-sage/50 text-center text-xs text-sage-600">
-                برای ویرایش، یک عکس را انتخاب کن.
+              <div className="p-6 rounded-3xl bg-gradient-to-bl from-[#fff5f7] to-white border border-rose-100 text-center">
+                <div className="text-2xl mb-1.5">🎯</div>
+                <div className="text-xs font-extrabold text-burgundy-900">
+                  یه عکس رو از بالا انتخاب کن
+                </div>
+                <p className="text-[11px] text-sage-600 mt-1 leading-relaxed">
+                  بعد از روشن کردن «بالای کارت»، می‌تونی جای دقیق، اندازه و زاویه‌ش رو تنظیم کنی.
+                </p>
               </div>
             ) : (
-              <div className="p-4 rounded-2xl bg-white border border-sand-300 space-y-4">
-                <div className="flex items-center gap-2 text-xs font-extrabold text-burgundy">
-                  <span className="w-9 h-9 rounded-xl overflow-hidden border border-sand-200 shrink-0">
+              <div className="p-4 rounded-3xl bg-white border border-rose-100 shadow-sm space-y-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-10 h-10 rounded-2xl overflow-hidden border border-rose-100 shrink-0 shadow-sm">
                     <img src={selectedPhoto.src} alt="" className="w-full h-full object-cover" />
                   </span>
-                  <span>{selectedPhoto.label}</span>
+                  <div>
+                    <div className="text-[10px] font-bold text-sage-600">در حال ویرایش</div>
+                    <div className="text-xs font-extrabold text-burgundy-900">
+                      {selectedPhoto.label}
+                    </div>
+                  </div>
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between text-[11px] font-bold text-burgundy-800 mb-1.5">
                     <span className="flex items-center gap-1">
                       <Move className="w-3.5 h-3.5" />
-                      موقعیت
+                      موقعیت روی کادر
                     </span>
-                    <span className="text-sage-600 font-mono">
-                      X {Math.round(selectedItem.x)}% • Y {Math.round(selectedItem.y)}%
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-50 text-[#8a1730] font-mono">
+                      {Math.round(selectedItem.x)}% ، {Math.round(selectedItem.y)}%
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <label className="text-[10px] font-bold text-sage-600">
-                      افقی (X)
+                      افقی
                       <input
                         type="range"
                         min={4}
@@ -287,11 +410,11 @@ export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
                         onChange={(e) =>
                           updateItem(selectedPhoto.id, { x: Number(e.target.value) })
                         }
-                        className="w-full accent-burgundy mt-1"
+                        className="w-full accent-[#b33456] mt-1"
                       />
                     </label>
                     <label className="text-[10px] font-bold text-sage-600">
-                      عمودی (Y)
+                      عمودی
                       <input
                         type="range"
                         min={4}
@@ -301,7 +424,7 @@ export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
                         onChange={(e) =>
                           updateItem(selectedPhoto.id, { y: Number(e.target.value) })
                         }
-                        className="w-full accent-burgundy mt-1"
+                        className="w-full accent-[#b33456] mt-1"
                       />
                     </label>
                   </div>
@@ -313,7 +436,9 @@ export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
                       <Maximize2 className="w-3.5 h-3.5" />
                       اندازه
                     </span>
-                    <span className="text-sage-600 font-mono">{Math.round(selectedItem.w)}%</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-50 text-[#8a1730] font-mono">
+                      {Math.round(selectedItem.w)}%
+                    </span>
                   </div>
                   <input
                     type="range"
@@ -324,7 +449,7 @@ export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
                     onChange={(e) =>
                       updateItem(selectedPhoto.id, { w: Number(e.target.value) })
                     }
-                    className="w-full accent-burgundy"
+                    className="w-full accent-[#b33456]"
                   />
                 </div>
 
@@ -334,7 +459,9 @@ export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
                       <RotateCw className="w-3.5 h-3.5" />
                       زاویه چرخش
                     </span>
-                    <span className="text-sage-600 font-mono">{selectedItem.rot}°</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-50 text-[#8a1730] font-mono">
+                      {selectedItem.rot}°
+                    </span>
                   </div>
                   <input
                     type="range"
@@ -345,7 +472,7 @@ export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
                     onChange={(e) =>
                       updateItem(selectedPhoto.id, { rot: Number(e.target.value) })
                     }
-                    className="w-full accent-burgundy"
+                    className="w-full accent-[#b33456]"
                   />
                 </div>
 
@@ -353,7 +480,7 @@ export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
                   <button
                     type="button"
                     onClick={() => updateItem(selectedPhoto.id, { z: maxZ + 1 })}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-sand-100 hover:bg-sand-200 text-burgundy text-[11px] font-bold transition"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#8a1730] text-[11px] font-bold transition"
                   >
                     <ArrowUp className="w-3.5 h-3.5" />
                     <span>بیاور جلو</span>
@@ -361,7 +488,7 @@ export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
                   <button
                     type="button"
                     onClick={() => updateItem(selectedPhoto.id, { z: minZ - 1 })}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-sand-100 hover:bg-sand-200 text-burgundy text-[11px] font-bold transition"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#8a1730] text-[11px] font-bold transition"
                   >
                     <ArrowDown className="w-3.5 h-3.5" />
                     <span>ببر عقب</span>
@@ -371,40 +498,27 @@ export const PhotoLayoutEditor: React.FC<PhotoLayoutEditorProps> = ({
                 <button
                   type="button"
                   onClick={() => applyPreset(preset)}
-                  className="w-full px-3 py-2 rounded-xl border border-sage/40 hover:bg-sand-100 text-sage-700 text-[11px] font-bold transition"
+                  className="w-full px-3 py-2 rounded-xl border border-rose-100 hover:bg-rose-50 text-sage-700 text-[11px] font-bold transition"
                 >
-                  بازنشانی به چیدمان «{PHOTO_LAYOUT_PRESETS.find((p) => p.id === preset)?.titleFa}»
+                  بازنشانی به چیدمان «
+                  {PHOTO_LAYOUT_PRESETS.find((p) => p.id === preset)?.titleFa}»
                 </button>
               </div>
             )}
 
-            <div className="p-4 rounded-2xl bg-sand-100 border border-sand-200 text-[11px] text-sage-700 leading-relaxed">
-              <div className="flex flex-wrap gap-1.5 mb-2">
-                {photos.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setSelectedId(p.id)}
-                    className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition ${
-                      selectedId === p.id
-                        ? 'bg-burgundy text-sand-50 border-burgundy'
-                        : 'bg-white text-burgundy-900 border-sand-300 hover:bg-sand-50'
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-              همین چیدمان دقیقاً توی فایل نهایی و لینک اشتراک‌گذاری هم نمایش داده می‌شود.
+            <div className="p-3.5 rounded-3xl bg-gradient-to-bl from-[#fff5f7] to-[#fdf9f0] border border-rose-100 text-[11px] text-sage-700 leading-relaxed">
+              <span className="font-bold text-[#8a1730]">یه نکته:</span> همین چیدمان دقیقاً توی
+              پیش‌نمایش، فایل HTML و لینک اشتراک‌گذاری نمایش داده می‌شه.
             </div>
           </div>
         </div>
 
-        <div className="p-4 border-t border-sand-200 bg-sand-50 flex justify-end">
+        <div className="p-4 border-t border-rose-100 bg-[#fdfaf7] flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="px-6 py-2.5 rounded-xl bg-burgundy text-sand-50 hover:bg-burgundy-600 text-xs font-bold transition"
+            className="px-7 py-2.5 rounded-2xl text-sand-50 text-xs font-bold transition shadow-md hover:brightness-110"
+            style={{ background: 'linear-gradient(135deg, #8a1730, #c23d63)' }}
           >
             ذخیره و بستن
           </button>

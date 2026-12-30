@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   User,
   ImagePlus,
@@ -25,6 +25,7 @@ import type {
   InvitationConfig,
   InvitationProjectDTO,
   PhotoLayoutConfig,
+  PhotoLayoutItem,
   PostYesQuestion,
   QuestionType,
 } from '../../shared/types/domain';
@@ -39,7 +40,11 @@ import { MUSIC_MOODS, MUSIC_PRESETS } from '../../shared/music/musicLibrary';
 import { VISUAL_EFFECTS } from '../../shared/presets/visualEffects';
 import {
   PHOTO_LAYOUT_PRESETS,
+  buildLayoutItems,
+  getAlbumPhotoIds,
   getConfigPhotos,
+  getTopPhotoIds,
+  isAllowedPhotoPreset,
   syncPhotoLayout,
 } from '../../shared/presets/photoLayoutPresets';
 import { PhotoLayoutEditor } from './PhotoLayoutEditor';
@@ -105,6 +110,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
   const [layoutEditorOpen, setLayoutEditorOpen] = useState(false);
   const [musicTab, setMusicTab] = useState<'library' | 'custom'>('library');
   const [musicMood, setMusicMood] = useState('all');
+  const [flashSection, setFlashSection] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -113,10 +119,53 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
   const partnerFileRef = useRef<HTMLInputElement>(null);
   const galleryFileRef = useRef<HTMLInputElement>(null);
   const musicFileRef = useRef<HTMLInputElement>(null);
+  const previewIframeRef = useRef<HTMLIFrameElement>(null);
+  const headlineSectionRef = useRef<HTMLDivElement>(null);
+  const photosSectionRef = useRef<HTMLDivElement>(null);
+  const musicSectionRef = useRef<HTMLDivElement>(null);
+  const perksSectionRef = useRef<HTMLDivElement>(null);
+  const textMoreRef = useRef<HTMLDivElement>(null);
 
   const livePreviewHtml = useMemo(() => {
-    return generateStandaloneInvitationHtml(config, themes);
+    return generateStandaloneInvitationHtml(config, themes, { editorMode: true });
   }, [config, themes, previewNonce]);
+
+  useEffect(() => {
+    const onPreviewMessage = (event: MessageEvent) => {
+      const data = event.data;
+      if (!data || data.source !== 'letsdate-preview' || data.type !== 'edit-section') return;
+      const section = String(data.section || '');
+      const targets: Record<
+        string,
+        { key: string; ref: React.RefObject<HTMLDivElement | null> }
+      > = {
+        badge: { key: 'headline', ref: headlineSectionRef },
+        headline: { key: 'headline', ref: headlineSectionRef },
+        description: { key: 'textMore', ref: textMoreRef },
+        buttons: { key: 'textMore', ref: textMoreRef },
+        perks: { key: 'perks', ref: perksSectionRef },
+        photos: { key: 'photos', ref: photosSectionRef },
+        album: { key: 'photos', ref: photosSectionRef },
+        music: { key: 'music', ref: musicSectionRef },
+      };
+      const target = targets[section];
+      if (!target) return;
+      if (section === 'description' || section === 'buttons') {
+        setCopyAccordionOpen(true);
+      }
+      setStep(1);
+      setFlashSection(target.key);
+      window.setTimeout(() => {
+        target.ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 140);
+      window.setTimeout(() => setFlashSection(null), 2400);
+    };
+    window.addEventListener('message', onPreviewMessage);
+    return () => window.removeEventListener('message', onPreviewMessage);
+  }, []);
+
+  const flashCls = (key: string) =>
+    flashSection === key ? 'ring-2 ring-burgundy/45 ring-offset-2 ring-offset-sand-50' : '';
 
   const showNotice = (type: 'ok' | 'err', text: string) => {
     setBanner({ type, text });
@@ -130,13 +179,48 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
     onChangeConfig({ ...config, [key]: value });
   };
 
-  const syncLayoutInto = (next: InvitationConfig): InvitationConfig => {
-    if (!next.photoLayout) return next;
-    const photoIds = getConfigPhotos(next).map((p) => p.id);
-    return {
-      ...next,
-      photoLayout: syncPhotoLayout(next.photoLayout, photoIds),
-    };
+  const remapGalleryId = (id: string, removedIndex: number): string | null => {
+    if (id === `gallery-${removedIndex}`) return null;
+    const match = /^gallery-(\d+)$/.exec(id);
+    if (!match) return id;
+    const idx = Number(match[1]);
+    return idx > removedIndex ? `gallery-${idx - 1}` : id;
+  };
+
+  const applyPhotoStructure = (
+    next: InvitationConfig,
+    overrides: { topIds?: string[]; albumIds?: string[]; layout?: PhotoLayoutConfig | null } = {}
+  ): InvitationConfig => {
+    const allIds = getConfigPhotos(next).map((p) => p.id);
+    const resolvedTop =
+      overrides.topIds !== undefined
+        ? overrides.topIds
+        : next.topPhotoIds !== undefined
+        ? next.topPhotoIds
+        : getTopPhotoIds(config);
+    const resolvedAlbum =
+      overrides.albumIds !== undefined
+        ? overrides.albumIds
+        : next.albumPhotoIds !== undefined
+        ? next.albumPhotoIds
+        : getAlbumPhotoIds(config);
+    const topIds = resolvedTop.filter((id) => allIds.includes(id));
+    const albumIds = resolvedAlbum.filter((id) => allIds.includes(id));
+    let layout = overrides.layout !== undefined ? overrides.layout : next.photoLayout;
+    if (layout) {
+      if (topIds.length === 0) {
+        layout = null;
+      } else {
+        const preset = isAllowedPhotoPreset(layout.preset) ? layout.preset : 'classic';
+        const defaults = buildLayoutItems(preset, topIds);
+        const items: Record<string, PhotoLayoutItem> = {};
+        for (const id of topIds) {
+          items[id] = layout.items?.[id] || defaults[id];
+        }
+        layout = { preset, items };
+      }
+    }
+    return { ...next, topPhotoIds: topIds, albumPhotoIds: albumIds, photoLayout: layout };
   };
 
   const handleGalleryUpload = async (files: FileList | null) => {
@@ -150,7 +234,14 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
     const selected = Array.from(files).slice(0, remaining);
     try {
       const prepared = await Promise.all(selected.map((file) => compressImageFileToBase64(file, 900)));
-      onChangeConfig(syncLayoutInto({ ...config, galleryPhotos: [...current, ...prepared] }));
+      const prevTop = getTopPhotoIds(config);
+      const prevAlbum = getAlbumPhotoIds(config);
+      const newIds = prepared.map((_, i) => `gallery-${current.length + i}`);
+      const next = applyPhotoStructure(
+        { ...config, galleryPhotos: [...current, ...prepared] },
+        { topIds: prevTop, albumIds: [...prevAlbum, ...newIds] }
+      );
+      onChangeConfig(next);
       showNotice(
         'ok',
         selected.length < files.length
@@ -166,11 +257,53 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
 
   const removeGalleryPhoto = (index: number) => {
     const nextGallery = (config.galleryPhotos || []).filter((_, i) => i !== index);
-    onChangeConfig(syncLayoutInto({ ...config, galleryPhotos: nextGallery }));
+    const nextTop = getTopPhotoIds(config)
+      .map((id) => remapGalleryId(id, index))
+      .filter((id): id is string => Boolean(id));
+    const nextAlbum = getAlbumPhotoIds(config)
+      .map((id) => remapGalleryId(id, index))
+      .filter((id): id is string => Boolean(id));
+    let nextLayout = config.photoLayout;
+    if (nextLayout) {
+      const items: Record<string, PhotoLayoutItem> = {};
+      Object.entries(nextLayout.items || {}).forEach(([id, item]) => {
+        const mapped = remapGalleryId(id, index);
+        if (mapped) items[mapped] = item;
+      });
+      nextLayout = { preset: nextLayout.preset, items };
+    }
+    onChangeConfig(
+      applyPhotoStructure(
+        { ...config, galleryPhotos: nextGallery },
+        { topIds: nextTop, albumIds: nextAlbum, layout: nextLayout }
+      )
+    );
   };
 
   const handleLayoutChange = (layout: PhotoLayoutConfig) => {
-    onChangeConfig({ ...config, photoLayout: layout });
+    onChangeConfig(applyPhotoStructure({ ...config, photoLayout: layout }, { layout }));
+  };
+
+  const handleTogglePlacement = (
+    photoId: string,
+    area: 'top' | 'album',
+    enabled: boolean
+  ) => {
+    const currentTop = getTopPhotoIds(config);
+    const currentAlbum = getAlbumPhotoIds(config);
+    const nextTop =
+      area === 'top'
+        ? enabled
+          ? Array.from(new Set([...currentTop, photoId]))
+          : currentTop.filter((id) => id !== photoId)
+        : currentTop;
+    const nextAlbum =
+      area === 'album'
+        ? enabled
+          ? Array.from(new Set([...currentAlbum, photoId]))
+          : currentAlbum.filter((id) => id !== photoId)
+        : currentAlbum;
+    onChangeConfig(applyPhotoStructure(config, { topIds: nextTop, albumIds: nextAlbum }));
   };
 
   const openLayoutEditor = () => {
@@ -179,9 +312,15 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
       showNotice('err', 'برای چیدن عکس‌ها اول حداقل یک عکس اضافه کن.');
       return;
     }
-    if (!config.photoLayout) {
-      const layout = syncPhotoLayout(null, photos.map((p) => p.id), 'classic');
-      onChangeConfig({ ...config, photoLayout: layout });
+    const topIds = getTopPhotoIds(config);
+    const albumIds = getAlbumPhotoIds(config);
+    if (!config.photoLayout && topIds.length > 0) {
+      const layout = syncPhotoLayout(null, topIds, 'classic');
+      onChangeConfig(
+        applyPhotoStructure({ ...config, photoLayout: layout }, { topIds, albumIds, layout })
+      );
+    } else {
+      onChangeConfig(applyPhotoStructure(config, { topIds, albumIds }));
     }
     setLayoutEditorOpen(true);
   };
@@ -252,7 +391,15 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
     if (!file) return;
     try {
       const base64 = await compressImageFileToBase64(file, 640);
-      onChangeConfig(syncLayoutInto({ ...config, [target]: base64 }));
+      const photoId = target === 'senderPhotoBase64' ? 'sender' : 'partner';
+      const nextTop = Array.from(new Set([...getTopPhotoIds(config), photoId]));
+      const nextAlbum = getAlbumPhotoIds(config);
+      onChangeConfig(
+        applyPhotoStructure(
+          { ...config, [target]: base64 },
+          { topIds: nextTop, albumIds: nextAlbum }
+        )
+      );
       showNotice('ok', 'عکس انتخاب و آماده شد.');
     } catch (err: any) {
       showNotice('err', err?.message || 'خطا در پردازش عکس');
@@ -260,7 +407,15 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
   };
 
   const handleRemovePhoto = (target: 'senderPhotoBase64' | 'partnerPhotoBase64') => {
-    onChangeConfig(syncLayoutInto({ ...config, [target]: null }));
+    const photoId = target === 'senderPhotoBase64' ? 'sender' : 'partner';
+    const nextTop = getTopPhotoIds(config).filter((id) => id !== photoId);
+    const nextAlbum = getAlbumPhotoIds(config).filter((id) => id !== photoId);
+    onChangeConfig(
+      applyPhotoStructure(
+        { ...config, [target]: null },
+        { topIds: nextTop, albumIds: nextAlbum }
+      )
+    );
   };
 
   // Questions Management
@@ -396,6 +551,8 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
   const hasAnyPhoto = Boolean(
     config.senderPhotoBase64 || config.partnerPhotoBase64 || (config.galleryPhotos || []).length
   );
+  const topPhotoCount = getTopPhotoIds(config).length;
+  const albumPhotoCount = getAlbumPhotoIds(config).length;
   const selectedMusic =
     MUSIC_PRESETS.find((p) => p.id === config.musicPreset) || null;
 
@@ -529,7 +686,12 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                 </div>
 
                 {/* Top text */}
-                <div className="p-4 sm:p-5 rounded-2xl bg-sand-50 border border-sand-200 space-y-4">
+                <div
+                  ref={headlineSectionRef}
+                  className={`p-4 sm:p-5 rounded-2xl bg-sand-50 border border-sand-200 space-y-4 transition-all ${flashCls(
+                    'headline'
+                  )}`}
+                >
                   <div>
                     <h3 className="text-sm font-extrabold text-burgundy">متن بالای دعوت‌نامه</h3>
                     <p className="text-[11px] text-sage-600 mt-1 leading-relaxed">
@@ -616,8 +778,109 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                   </div>
                 </div>
 
+                {/* Perks / short chips */}
+                <div
+                  ref={perksSectionRef}
+                  className={`p-4 sm:p-5 rounded-2xl bg-sand-50 border border-sand-200 space-y-3 transition-all ${flashCls(
+                    'perks'
+                  )}`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-burgundy">
+                        جمله‌های کوتاه (مزیت‌ها)
+                      </h3>
+                      <p className="text-[11px] text-sage-600 mt-1 leading-relaxed">
+                        این جمله‌ها به شکل چیپ‌های قشنگ زیر متن اصلی نشون داده می‌شن؛ هر تعدادی
+                        خواستی اضافه یا حذف کن یا کل بخش رو خاموش کن.
+                      </p>
+                    </div>
+                    <div className="inline-flex items-center gap-2 shrink-0">
+                      <span className="text-[11px] font-bold text-burgundy-800">نمایش این بخش</span>
+                      <button
+                        type="button"
+                        onClick={() => updateField('showPerks', config.showPerks === false)}
+                        aria-pressed={config.showPerks !== false}
+                        className={`relative w-11 h-6 rounded-full transition ${
+                          config.showPerks !== false ? 'bg-burgundy' : 'bg-sage-300'
+                        }`}
+                        title="نمایش یا حذف بخش مزیت‌ها"
+                      >
+                        <span
+                          className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${
+                            config.showPerks !== false ? 'right-0.5' : 'right-[22px]'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  </div>
+
+                  {config.showPerks !== false && (
+                    <div className="space-y-2">
+                      {(config.perks || []).map((perk, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <span className="w-8 h-9 rounded-xl bg-gradient-to-bl from-rose-50 to-amber-50 border border-rose-100 flex items-center justify-center text-xs font-black text-[#b33456] shrink-0">
+                            {idx + 1}
+                          </span>
+                          <input
+                            type="text"
+                            value={perk}
+                            onChange={(e) => {
+                              const next = [...(config.perks || [])];
+                              next[idx] = e.target.value;
+                              updateField('perks', next);
+                            }}
+                            placeholder="مثلاً: ✨ یه شب به‌یادماندنی"
+                            className="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-sage/40 focus:border-burgundy outline-none text-xs font-semibold"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateField(
+                                'perks',
+                                (config.perks || []).filter((_, i) => i !== idx)
+                              )
+                            }
+                            className="p-2 rounded-xl bg-white border border-red-100 text-red-500 hover:bg-red-50 transition shrink-0"
+                            title="حذف جمله"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+
+                      {(config.perks || []).length === 0 && (
+                        <p className="text-[11px] text-sage-600 text-center py-1">
+                          جمله‌ای وجود نداره؛ از دکمه پایین اضافه کن یا بخش رو خاموش بذار.
+                        </p>
+                      )}
+
+                      {(config.perks || []).length < 8 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateField('perks', [
+                              ...(config.perks || []),
+                              '✨ یه لحظه قشنگ دیگه',
+                            ])
+                          }
+                          className="w-full py-2.5 rounded-xl border border-dashed border-rose-200 text-[11px] font-bold text-[#8a1730] hover:bg-rose-50 transition inline-flex items-center justify-center gap-1.5"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>افزودن جمله جدید</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
                 {/* Optional Photos */}
-                <div className="p-4 sm:p-5 rounded-2xl bg-sand-50 border border-sand-300">
+                <div
+                  ref={photosSectionRef}
+                  className={`p-4 sm:p-5 rounded-2xl bg-sand-50 border border-sand-300 transition-all ${flashCls(
+                    'photos'
+                  )}`}
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <div>
                       <h3 className="text-sm font-extrabold text-burgundy">عکس‌ها (اختیاری)</h3>
@@ -748,24 +1011,34 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                   </div>
 
                   {hasAnyPhoto && (
-                    <div className="mt-4 p-3.5 rounded-2xl bg-white border border-sand-200 flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <div className="text-xs font-extrabold text-burgundy-900">
-                          چیدمان عکس‌ها:{' '}
-                          {layoutPreset ? layoutPreset.titleFa : 'پیش‌فرض (بدون تنظیم دستی)'}
+                    <div className="mt-4 p-4 rounded-3xl bg-gradient-to-bl from-[#fff5f7] via-white to-[#fdf9f0] border border-rose-100 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+                      <div className="flex items-center gap-3">
+                        <span className="w-11 h-11 rounded-2xl bg-white shadow-sm flex items-center justify-center text-xl shrink-0">
+                          {layoutPreset?.emoji || '🖼️'}
+                        </span>
+                        <div>
+                          <div className="text-xs font-extrabold text-burgundy-900">
+                            چیدمان عکس‌ها
+                            {layoutPreset ? ` • ${layoutPreset.titleFa}` : ' • پیش‌فرض'}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#fde8ee] text-[#8a1730] font-bold">
+                              {topPhotoCount} عکس بالای کارت
+                            </span>
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold">
+                              {albumPhotoCount} عکس در آلبوم پایین
+                            </span>
+                          </div>
                         </div>
-                        <p className="text-[11px] text-sage-600 mt-0.5">
-                          تم چیدمان را انتخاب کن و عکس‌ها را با کشیدن جابه‌جا کن، اندازه و زاویه‌شان
-                          را عوض کن.
-                        </p>
                       </div>
                       <button
                         type="button"
                         onClick={openLayoutEditor}
-                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-burgundy text-sand-50 hover:bg-burgundy-600 text-xs font-bold transition shrink-0"
+                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl text-sand-50 text-xs font-bold transition shrink-0 shadow-md hover:brightness-110"
+                        style={{ background: 'linear-gradient(135deg, #8a1730, #c23d63)' }}
                       >
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span>تنظیم چیدمان و جابه‌جایی</span>
+                        <span>تنظیم چیدمان و جای عکس‌ها</span>
                       </button>
                     </div>
                   )}
@@ -827,7 +1100,12 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                 </div>
 
                 {/* Background music */}
-                <div className="p-4 sm:p-5 rounded-2xl bg-sand-50 border border-sand-300 space-y-4">
+                <div
+                  ref={musicSectionRef}
+                  className={`p-4 sm:p-5 rounded-2xl bg-sand-50 border border-sand-300 space-y-4 transition-all ${flashCls(
+                    'music'
+                  )}`}
+                >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <h3 className="text-sm font-extrabold text-burgundy flex items-center gap-1.5">
@@ -998,7 +1276,12 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                 </div>
 
                 {/* Optional Text Customization Accordion */}
-                <div className="rounded-2xl border border-sage/35 overflow-hidden">
+                <div
+                  ref={textMoreRef}
+                  className={`rounded-2xl border border-sage/35 overflow-hidden transition-all ${flashCls(
+                    'textMore'
+                  )}`}
+                >
                   <button
                     type="button"
                     onClick={() => setCopyAccordionOpen(!copyAccordionOpen)}
@@ -1622,6 +1905,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
                 }`}
               >
                 <iframe
+                  ref={previewIframeRef}
                   key={`${config.themeId}-${config.mechanic}-${previewNonce}`}
                   title="Live Invitation Preview"
                   srcDoc={livePreviewHtml}
@@ -1631,9 +1915,9 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
               </div>
             </div>
 
-            <div className="px-4 py-2.5 bg-sand-50 border-t border-sand-200 text-[11px] text-sage-700 text-center font-medium">
-              روی دکمه‌های <strong>«بله»</strong> و <strong>«نه»</strong> کلیک کن و نتیجه را
-              همین‌جا ببین.
+            <div className="px-4 py-2.5 bg-sand-50 border-t border-sand-200 text-[11px] text-sage-700 text-center font-medium leading-relaxed">
+              روی دکمه‌های <strong>«بله»</strong> و <strong>«نه»</strong> کلیک کن و نتیجه را ببین؛
+              روی متن‌ها و بخش‌های صفحه هم برو تا با علامت ✏️ سریع ویرایششون کنی.
             </div>
           </div>
         </div>
@@ -1646,6 +1930,7 @@ export const StudioBuilder: React.FC<StudioBuilderProps> = ({
           config={config}
           theme={currentTheme}
           onChangeLayout={handleLayoutChange}
+          onTogglePlacement={handleTogglePlacement}
         />
       )}
 

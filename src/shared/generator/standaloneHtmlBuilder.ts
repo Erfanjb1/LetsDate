@@ -4,7 +4,12 @@ import { getThemeById } from '../themes/themeRegistry';
 import { buildMechanicScript } from './mechanicStrategies';
 import { IRANSANS_EMBEDDED_FONT_CSS } from '../fonts/iranSansEmbedded';
 import { MUSIC_PRESET_IDS } from '../music/musicLibrary';
-import { isAllowedPhotoPreset } from '../presets/photoLayoutPresets';
+import {
+  buildLayoutItems,
+  getAlbumPhotoIds,
+  getTopPhotoIds,
+  isAllowedPhotoPreset,
+} from '../presets/photoLayoutPresets';
 
 function escapeHtml(raw: string): string {
   return String(raw ?? '')
@@ -34,6 +39,7 @@ function interpolateNames(
 
 export interface GenerateInvitationHtmlOptions {
   shareSlug?: string | null;
+  editorMode?: boolean;
 }
 
 export function generateStandaloneInvitationHtml(
@@ -143,10 +149,13 @@ export function generateStandaloneInvitationHtml(
     `;
   }
 
-  const perksHtml = (config.perks || [])
-    .filter((p) => p && p.trim().length > 0)
-    .map((p) => `<div class="perk-item">${escapeHtml(p)}</div>`)
-    .join('\n          ');
+  const perksHtml =
+    config.showPerks === false
+      ? ''
+      : (config.perks || [])
+          .filter((p) => p && p.trim().length > 0)
+          .map((p) => `<div class="perk-item">${escapeHtml(p)}</div>`)
+          .join('\n          ');
 
   const headlineHtml = interpolateNames(config.headline, senderName, partnerName, true);
   const descHtml = interpolateNames(config.description, senderName, partnerName, false);
@@ -158,8 +167,12 @@ export function generateStandaloneInvitationHtml(
   const shareSlug = options?.shareSlug || '';
 
   const galleryPhotos = (config.galleryPhotos || []).filter(Boolean).slice(0, 8);
+  const safeClamp = (val: unknown, min: number, max: number, fallback: number) => {
+    const n = Number(val);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+  };
 
-  // Optional custom photo layout (draggable editor output)
+  // All available photos (sender, partner, gallery) keyed by stable id.
   const layoutPhotos: Array<{ id: string; src: string; alt: string }> = [];
   if (hasSenderPhoto && config.senderPhotoBase64) {
     layoutPhotos.push({ id: 'sender', src: config.senderPhotoBase64, alt: senderName });
@@ -170,25 +183,31 @@ export function generateStandaloneInvitationHtml(
   galleryPhotos.forEach((src, idx) => {
     layoutPhotos.push({ id: `gallery-${idx}`, src, alt: isFa ? `عکس ${idx + 1}` : `Photo ${idx + 1}` });
   });
+  const photoById = new Map(layoutPhotos.map((photo) => [photo.id, photo]));
+
+  const topIds = getTopPhotoIds(config);
+  const albumIds = getAlbumPhotoIds(config);
+  const explicitTopSelection = Array.isArray(config.topPhotoIds) || Boolean(config.photoLayout?.items);
+  const stagePreset = isAllowedPhotoPreset(config.photoLayout?.preset)
+    ? (config.photoLayout!.preset as string)
+    : 'classic';
+
   let customPhotoStageHtml = '';
-  const layoutItems = config.photoLayout?.items;
-  if (layoutItems && typeof layoutItems === 'object') {
-    const safePreset = isAllowedPhotoPreset(config.photoLayout?.preset)
-      ? (config.photoLayout!.preset as string)
-      : 'classic';
-    const clampNum = (val: unknown, min: number, max: number, fallback: number) => {
-      const n = Number(val);
-      return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
-    };
-    const stageItems = layoutPhotos
-      .map((photo, index) => {
-        const item = layoutItems[photo.id];
-        if (!item) return '';
-        const x = clampNum(item.x, 2, 98, 50);
-        const y = clampNum(item.y, 2, 98, 50);
-        const w = clampNum(item.w, 8, 85, 30);
-        const rot = clampNum(item.rot, -180, 180, 0);
-        const z = clampNum(item.z, 1, 99, index + 1);
+  if (topIds.length > 0 && explicitTopSelection) {
+    const baseItems = config.photoLayout?.items && Object.keys(config.photoLayout.items).length
+      ? config.photoLayout.items
+      : buildLayoutItems(stagePreset, topIds);
+    const fallbackItems = buildLayoutItems(stagePreset, topIds);
+    const stageItems = topIds
+      .map((id, index) => {
+        const photo = photoById.get(id);
+        const item = baseItems[id] || fallbackItems[id];
+        if (!photo || !item) return '';
+        const x = safeClamp(item.x, 2, 98, 50);
+        const y = safeClamp(item.y, 2, 98, 50);
+        const w = safeClamp(item.w, 8, 85, 30);
+        const rot = safeClamp(item.rot, -180, 180, 0);
+        const z = safeClamp(item.z, 1, 99, index + 1);
         return `<div class="photo-stage-item" style="left:${x}%;top:${y}%;width:${w}%;z-index:${Math.round(
           z
         )};transform:translate(-50%,-50%) rotate(${rot}deg)"><img src="${escapeHtml(
@@ -198,23 +217,58 @@ export function generateStandaloneInvitationHtml(
       .filter(Boolean);
     if (stageItems.length > 0) {
       customPhotoStageHtml = `
-        <div class="photo-stage shape-${safePreset}" aria-label="${isFa ? 'عکس‌های ما' : 'Our photos'}">
+        <div class="photo-stage shape-${stagePreset}" aria-label="${isFa ? 'عکس‌های ما' : 'Our photos'}">
           ${stageItems.join('\n          ')}
         </div>
       `;
     }
   }
-  const renderedAvatarSectionHtml = customPhotoStageHtml || avatarSectionHtml;
 
-  const albumHtml = galleryPhotos.length
+  const noPhotoFallbackHtml =
+    config.noPhotoFallback === 'monogram'
+      ? `
+      <div class="photos-container monogram-mode">
+        <div class="photo-frame-wrapper">
+          <div class="monogram-circle sender-frame">
+            <span class="monogram-letter">${escapeHtml(Array.from(senderName)[0] || '♥')}</span>
+            <span class="monogram-emoji">${senderEmoji}</span>
+          </div>
+          <span class="photo-tag">${escapeHtml(senderName)}</span>
+        </div>
+        <div class="heart-connector">
+          <div class="beating-heart-badge" id="heartBadge">❤️</div>
+        </div>
+        <div class="photo-frame-wrapper">
+          <div class="monogram-circle partner-frame">
+            <span class="monogram-letter">${escapeHtml(Array.from(partnerName)[0] || '✨')}</span>
+            <span class="monogram-emoji">${partnerEmoji}</span>
+          </div>
+          <span class="photo-tag">${escapeHtml(partnerName)}</span>
+        </div>
+      </div>
+    `
+      : `
+      <div class="photos-container minimal-mode" style="margin-bottom:20px;">
+        <div class="beating-heart-badge" id="heartBadge" style="width:62px;height:62px;font-size:1.85rem;">💖</div>
+      </div>
+    `;
+
+  const renderedAvatarSectionHtml = explicitTopSelection
+    ? customPhotoStageHtml || noPhotoFallbackHtml
+    : avatarSectionHtml;
+
+  const albumPhotos = albumIds
+    .map((id) => photoById.get(id))
+    .filter((photo): photo is { id: string; src: string; alt: string } => Boolean(photo));
+  const albumHtml = albumPhotos.length
     ? `
-        <div class="photo-album">
+        <div class="photo-album" data-edit="album">
           <div class="photo-album-title">${isFa ? 'لحظه‌های قشنگ ما' : 'Our Little Moments'}</div>
-          <div class="album-grid">
-            ${galleryPhotos
+          <div class="album-grid${stagePreset === 'hearts' ? ' heart-grid' : ''}">
+            ${albumPhotos
               .map(
-                (src) =>
-                  `<button type="button" class="album-thumb"><img src="${escapeHtml(src)}" alt="" loading="lazy" /></button>`
+                (photo) =>
+                  `<button type="button" class="album-thumb"><img src="${escapeHtml(photo.src)}" alt="${escapeHtml(photo.alt)}" loading="lazy" /></button>`
               )
               .join('\n            ')}
           </div>
@@ -522,6 +576,40 @@ export function generateStandaloneInvitationHtml(
       border-radius: 14px;
       border: 2px solid rgba(255, 255, 255, 0.9);
     }
+    .photo-stage.shape-hearts .photo-stage-item {
+      aspect-ratio: 1 / 1;
+      border-radius: 0;
+      border: none;
+      background: transparent;
+      overflow: visible;
+      padding: 0;
+      box-shadow: none;
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 29.6'%3E%3Cpath d='M23.6 0c-3.4 0-6.3 2.7-7.6 5.6C14.7 2.7 11.8 0 8.4 0 3.8 0 0 3.8 0 8.4c0 9.4 9.5 11.9 16 21.2 6.1-9.3 16-12.1 16-21.2C32 3.8 28.2 0 23.6 0z'/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 29.6'%3E%3Cpath d='M23.6 0c-3.4 0-6.3 2.7-7.6 5.6C14.7 2.7 11.8 0 8.4 0 3.8 0 0 3.8 0 8.4c0 9.4 9.5 11.9 16 21.2 6.1-9.3 16-12.1 16-21.2C32 3.8 28.2 0 23.6 0z'/%3E%3C/svg%3E");
+      -webkit-mask-size: 100% 100%;
+      mask-size: 100% 100%;
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+    }
+    .photo-stage.shape-hearts .photo-stage-item img {
+      border-radius: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .album-grid.heart-grid .album-thumb {
+      aspect-ratio: 1 / 1;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      overflow: visible;
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 29.6'%3E%3Cpath d='M23.6 0c-3.4 0-6.3 2.7-7.6 5.6C14.7 2.7 11.8 0 8.4 0 3.8 0 0 3.8 0 8.4c0 9.4 9.5 11.9 16 21.2 6.1-9.3 16-12.1 16-21.2C32 3.8 28.2 0 23.6 0z'/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 29.6'%3E%3Cpath d='M23.6 0c-3.4 0-6.3 2.7-7.6 5.6C14.7 2.7 11.8 0 8.4 0 3.8 0 0 3.8 0 8.4c0 9.4 9.5 11.9 16 21.2 6.1-9.3 16-12.1 16-21.2C32 3.8 28.2 0 23.6 0z'/%3E%3C/svg%3E");
+      -webkit-mask-size: 100% 100%;
+      mask-size: 100% 100%;
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+    }
+    .album-grid.heart-grid .album-thumb img { border-radius: 0; }
 
     /* TEXT ALIGNMENT OPTIONS */
     .proposal-card.align-right { text-align: right; }
@@ -1021,18 +1109,18 @@ export function generateStandaloneInvitationHtml(
     <div class="proposal-card align-${alignment}">
       <!-- 1. INITIAL PROPOSAL VIEW -->
       <div id="proposalState" class="step-view active">
-        <div class="pill-badge">
+        <div class="pill-badge" data-edit="badge">
           <span>✨</span>
           <span>${escapeHtml(config.badgeText)}</span>
           <span>✨</span>
         </div>
 
-        ${renderedAvatarSectionHtml}
+        <div data-edit="photos">${renderedAvatarSectionHtml}</div>
 
-        <h1 class="proposal-headline">${headlineHtml}</h1>
-        <p class="proposal-desc">${descHtml}</p>
+        <h1 class="proposal-headline" data-edit="headline">${headlineHtml}</h1>
+        <p class="proposal-desc" data-edit="description">${descHtml}</p>
 
-        ${perksHtml ? `<div class="cute-perks">\n          ${perksHtml}\n        </div>` : ''}
+        ${perksHtml ? `<div class="cute-perks" data-edit="perks">\n          ${perksHtml}\n        </div>` : ''}
 
         <div class="button-group-container" id="buttonArea">
           <button type="button" class="btn-yes" id="btnYes">
@@ -1122,6 +1210,7 @@ export function generateStandaloneInvitationHtml(
       const PARTICLE_STYLE = ${JSON.stringify(effectStyle)};
       const MUSIC_PRESET = ${JSON.stringify(musicPreset)};
       const SHARE_SLUG = ${JSON.stringify(shareSlug)};
+      const PREVIEW_EDITOR = ${JSON.stringify(Boolean(options?.editorMode))};
       let shareResponseSent = false;
 
       const proposalState = document.getElementById('proposalState');
@@ -1817,6 +1906,60 @@ export function generateStandaloneInvitationHtml(
           requestAnimationFrame(drawParticles);
         }
         drawParticles();
+      }
+
+      // Interactive preview editor: hover shows a pencil badge, click jumps to settings
+      if (PREVIEW_EDITOR) {
+        const editBadge = document.createElement('div');
+        editBadge.id = 'previewEditBadge';
+        editBadge.innerHTML = '<span>✏️</span><span>' + (IS_FA ? 'ویرایش' : 'Edit') + '</span>';
+        editBadge.style.cssText = 'position:fixed;z-index:99999;pointer-events:none;display:none;align-items:center;gap:4px;padding:5px 10px;border-radius:999px;background:rgba(89,9,7,0.95);color:#fcf9f4;font-size:11px;font-weight:700;font-family:inherit;box-shadow:0 6px 18px rgba(0,0,0,0.28);white-space:nowrap;';
+        document.body.appendChild(editBadge);
+        let hoveredEl = null;
+        const clearHover = () => {
+          document.querySelectorAll('[data-edit].preview-edit-hover').forEach((node) => {
+            node.classList.remove('preview-edit-hover');
+            node.style.outline = '';
+            node.style.outlineOffset = '';
+            node.style.cursor = '';
+          });
+          hoveredEl = null;
+          editBadge.style.display = 'none';
+        };
+        const highlightEl = (el) => {
+          clearHover();
+          if (!el) return;
+          hoveredEl = el;
+          el.classList.add('preview-edit-hover');
+          el.style.outline = '2px dashed rgba(89,9,7,0.62)';
+          el.style.outlineOffset = '5px';
+          el.style.cursor = 'pointer';
+          const rect = el.getBoundingClientRect();
+          editBadge.style.display = 'inline-flex';
+          editBadge.style.left = Math.min(window.innerWidth - 88, Math.max(8, rect.left)) + 'px';
+          editBadge.style.top = Math.max(8, rect.top - 32) + 'px';
+        };
+        const isInteractiveTarget = (target) => {
+          return Boolean(
+            target && target.closest &&
+              target.closest('button, a, input, textarea, #btnYes, #btnNo, #musicToggle, #soundToggle, .album-thumb, .album-lightbox')
+          );
+        };
+        document.querySelectorAll('[data-edit]').forEach((el) => {
+          el.addEventListener('pointerenter', () => highlightEl(el));
+          el.addEventListener('pointerleave', () => { if (hoveredEl === el) clearHover(); });
+          el.addEventListener('click', (ev) => {
+            if (isInteractiveTarget(ev.target)) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            const section = el.getAttribute('data-edit') || '';
+            if (window.parent && window.parent !== window) {
+              window.parent.postMessage({ source: 'letsdate-preview', type: 'edit-section', section: section }, '*');
+              showToast(IS_FA ? '✏️ بخش انتخاب شد؛ برو سراغ تنظیماتش' : 'Opening editor...');
+            }
+          });
+        });
+        window.addEventListener('scroll', () => { if (hoveredEl) highlightEl(hoveredEl); }, true);
       }
     })();
   </script>

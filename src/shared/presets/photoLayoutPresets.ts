@@ -42,6 +42,12 @@ export const PHOTO_LAYOUT_PRESETS: PhotoLayoutPreset[] = [
     descriptionFa: 'چیدمان پراکنده و هنری',
     emoji: '🎨',
   },
+  {
+    id: 'hearts',
+    titleFa: 'قلبی',
+    descriptionFa: 'قاب‌های قلب‌شکل و عاشقانه',
+    emoji: '💖',
+  },
 ];
 
 type Slot = Omit<PhotoLayoutItem, 'z'>;
@@ -97,6 +103,16 @@ const SLOTS: Record<string, Slot[]> = {
     { x: 11, y: 52, w: 17, rot: -8 },
     { x: 88, y: 14, w: 17, rot: 6 },
   ],
+  hearts: [
+    { x: 34, y: 38, w: 40, rot: -5 },
+    { x: 67, y: 40, w: 38, rot: 5 },
+    { x: 22, y: 78, w: 24, rot: 3 },
+    { x: 50, y: 82, w: 25, rot: -3 },
+    { x: 78, y: 78, w: 24, rot: 4 },
+    { x: 50, y: 16, w: 18, rot: 0 },
+    { x: 16, y: 24, w: 16, rot: -7 },
+    { x: 84, y: 24, w: 16, rot: 7 },
+  ],
 };
 
 export function isAllowedPhotoPreset(presetId: string | null | undefined): boolean {
@@ -134,6 +150,26 @@ export function getConfigPhotos(config: InvitationConfig): ConfigPhoto[] {
     if (src) photos.push({ id: `gallery-${index}`, src, label: `عکس ${index + 1} آلبوم` });
   });
   return photos;
+}
+
+export function getTopPhotoIds(config: InvitationConfig): string[] {
+  const allIds = getConfigPhotos(config).map((p) => p.id);
+  if (Array.isArray(config.topPhotoIds)) {
+    return config.topPhotoIds.filter((id) => allIds.includes(id));
+  }
+  if (config.photoLayout?.items) {
+    const ids = Object.keys(config.photoLayout.items).filter((id) => allIds.includes(id));
+    if (ids.length > 0) return ids;
+  }
+  return allIds.filter((id) => id === 'sender' || id === 'partner');
+}
+
+export function getAlbumPhotoIds(config: InvitationConfig): string[] {
+  const allIds = getConfigPhotos(config).map((p) => p.id);
+  if (Array.isArray(config.albumPhotoIds)) {
+    return config.albumPhotoIds.filter((id) => allIds.includes(id));
+  }
+  return allIds.filter((id) => id.startsWith('gallery-'));
 }
 
 export function syncPhotoLayout(
